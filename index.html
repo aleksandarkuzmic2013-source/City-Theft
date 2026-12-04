@@ -65,6 +65,8 @@
   #busted { z-index:90; background:rgba(0,0,80,.55); flex-direction:column; }
   #busted h1 { font-size:clamp(40px,10vw,110px); font-weight:900; font-style:italic; color:#4d8dff; letter-spacing:6px; text-shadow:0 0 60px rgba(0,0,0,.9); }
   #fade { position:fixed; inset:0; background:#000; opacity:0; pointer-events:none; transition:opacity .5s; z-index:95; }
+  #vignette { position:fixed; inset:0; pointer-events:none; z-index:6;
+    background:radial-gradient(ellipse at center, transparent 52%, rgba(8,12,24,0.45) 100%); }
   #phone { z-index:60; align-items:flex-end; justify-content:flex-end; padding:0 26px 26px 0; pointer-events:none; }
   #phoneBox { pointer-events:auto; width:270px; background:#0b0e1e; border:3px solid #22284a; border-radius:26px; padding:16px; color:#fff;
     box-shadow:0 0 50px rgba(0,0,0,.8); }
@@ -128,6 +130,7 @@
 </div>
 <div id="wasted" class="overlay hidden"><h1>WASTED</h1></div>
 <div id="busted" class="overlay hidden"><h1>BUSTED</h1></div>
+<div id="vignette"></div>
 <div id="fade"></div>
 <script>
 /**
@@ -268,6 +271,80 @@ function makeWindowTexture(litChance) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+function makeCloudTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 22; i++) {
+    const x = rr(40, 216), y = rr(45, 85), r = rr(14, 34);
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, 'rgba(255,255,255,0.85)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function makeGlowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,244,200,1)');
+  grad.addColorStop(0.25, 'rgba(255,230,160,0.55)');
+  grad.addColorStop(1, 'rgba(255,220,140,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function makePalm(x, z) {
+  const g = new THREE.Group();
+  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x8a6b4a });
+  let py = 0, px = 0;
+  for (let s = 0; s < 4; s++) {
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.2 - s * 0.03, 0.27 - s * 0.03, 2.2, 6), trunkMat);
+    seg.position.set(px, py + 1.1, 0);
+    seg.rotation.z = 0.07 * s;
+    seg.castShadow = true;
+    g.add(seg);
+    py += 2.1; px += 0.16 * s;
+  }
+  const topX = px, topY = py + 0.4;
+  const leafGeo = new THREE.PlaneGeometry(3.8, 1.05, 1, 1);
+  leafGeo.rotateX(-Math.PI / 2);
+  leafGeo.translate(1.9, 0, 0);
+  const leafMat = new THREE.MeshLambertMaterial({ color: 0x2f9e44, side: THREE.DoubleSide });
+  for (let l = 0; l < 8; l++) {
+    const leaf = new THREE.Mesh(leafGeo, leafMat);
+    leaf.position.set(topX, topY, 0);
+    leaf.rotation.y = l / 8 * Math.PI * 2 + rr(-0.15, 0.15);
+    leaf.rotateZ(rr(-0.65, -0.35));
+    leaf.castShadow = true;
+    g.add(leaf);
+  }
+  const cocoMat = new THREE.MeshLambertMaterial({ color: 0x6b4a2a });
+  for (let k = 0; k < 3; k++) {
+    const coco = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), cocoMat);
+    coco.position.set(topX + rr(-0.3, 0.3), topY - 0.35, rr(-0.3, 0.3));
+    g.add(coco);
+  }
+  g.position.set(x, 0, z);
+  g.rotation.y = rand() * Math.PI * 2;
+  scene.add(g);
+  addCollider(x - 0.4, z - 0.4, x + 0.4, z + 0.4);
+}
+function makePalms() {
+  for (let n = 0; n < 26; n++) {
+    const x = rr(-240, 240), z = CITY_MAXZ + rr(7, 20);
+    if (collides(x, z, 1)) continue;
+    makePalm(x, z);
+  }
+  for (let n = 0; n < 14; n++) {
+    const x = Math.floor(rr(-3, 4)) * 60 + rr(-19, -14), z = Math.floor(rr(-3, 3)) * 60 + rr(14, 19);
+    if (x > AIRPORT.x1 - 12 && z < AIRPORT.z2 + 12) continue;
+    if (collides(x, z, 1)) continue;
+    makePalm(x, z);
+  }
+}
 function makeSignTexture(text, bg, fg) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128;
   const g = c.getContext('2d');
@@ -364,6 +441,16 @@ function buildCity() {
       const mat = new THREE.MeshLambertMaterial({ map: tex });
       const b = box(w, h, d, 0xffffff, bx + ox, h / 2 + 0.3, bz + oz, scene, mat);
       box(w * 0.9, 1.2, d * 0.9, 0x51565e, bx + ox, h + 0.9, bz + oz);
+      if (h > 45) {
+        box(2.4, 1.6, 2.4, 0x777d86, bx + ox + w * 0.22, h + 1.9, bz + oz + d * 0.22);
+        box(1.8, 1.1, 1.8, 0x8d939c, bx + ox - w * 0.24, h + 1.7, bz + oz - d * 0.24);
+        box(0.25, 6, 0.25, 0x2b2f36, bx + ox, h + 4.8, bz + oz);
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff2222 }));
+        beacon.position.set(bx + ox, h + 8.1, bz + oz);
+        scene.add(beacon);
+      } else if (rand() < 0.5) {
+        box(2.2, 1.3, 2.2, 0x8d939c, bx + ox + rr(-w / 4, w / 4), h + 1.7, bz + oz + rr(-d / 4, d / 4));
+      }
       addCollider(bx + ox - w / 2, bz + oz - d / 2, bx + ox + w / 2, bz + oz + d / 2);
     }
   }
@@ -610,8 +697,8 @@ const CAR_TYPES = [
 ];
 function makeCarMesh(color) {
   const g = new THREE.Group();
-  const body = box(2.2, 0.7, 4.6, color, 0, 0.75, 0, g);
-  const cabin = box(1.9, 0.65, 2.4, 0x1e2530, 0, 1.4, -0.2, g);
+  const body = box(2.2, 0.7, 4.6, color, 0, 0.75, 0, g, new THREE.MeshPhongMaterial({ color, shininess: 90, specular: 0x555555 }));
+  const cabin = box(1.9, 0.65, 2.4, 0x1e2530, 0, 1.4, -0.2, g, new THREE.MeshPhongMaterial({ color: 0x1e2530, shininess: 130, specular: 0x888888 }));
   const wMat = new THREE.MeshLambertMaterial({ color: 0x181818 });
   for (const [wx, wz] of [[-1.05, 1.5], [1.05, 1.5], [-1.05, -1.5], [1.05, -1.5]]) {
     const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 12), wMat);
@@ -1519,25 +1606,50 @@ function init() {
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setClearColor(0x9fd0f0);
   renderer.domElement.id = 'game';
   document.body.appendChild(renderer.domElement);
   scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xbfd8e8, 220, 1300);
+  scene.fog = new THREE.Fog(0xbcd8ee, 260, 1500);
   camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 4000);
   clock = new THREE.Clock();
   const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x8a7a5a, 0.9);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff2d8, 1.4);
+  const sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
   sun.position.set(120, 180, 60);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -260; sun.shadow.camera.right = 260;
-  sun.shadow.camera.top = 260; sun.shadow.camera.bottom = -260;
+  sun.shadow.camera.left = -90; sun.shadow.camera.right = 90;
+  sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90;
   sun.shadow.camera.far = 600;
+  sun.shadow.bias = -0.0004;
   scene.add(sun);
+  scene.add(sun.target);
+  scene.userData.sun = sun;
+  const sunDir = new THREE.Vector3(120, 180, 60).normalize();
+  const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(46, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfff6d8, fog: false }));
+  sunDisc.position.copy(sunDir).multiplyScalar(1550);
+  scene.add(sunDisc);
+  const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeGlowTexture(), transparent: true, opacity: 0.9, depthWrite: false }));
+  sunGlow.scale.set(520, 520, 1);
+  sunGlow.position.copy(sunDisc.position);
+  scene.add(sunGlow);
+  const cloudTex = makeCloudTexture();
+  const clouds = [];
+  for (let i = 0; i < 16; i++) {
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: rr(0.55, 0.9), depthWrite: false }));
+    const ang = rand() * Math.PI * 2, rad = rr(300, 1400);
+    spr.position.set(Math.cos(ang) * rad, rr(180, 420), Math.sin(ang) * rad);
+    const s = rr(180, 420);
+    spr.scale.set(s, s * 0.5, 1);
+    scene.add(spr);
+    clouds.push(spr);
+  }
+  scene.userData.clouds = clouds;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1800, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
     uniforms: { top: { value: new THREE.Color(0x2a6fd4) }, mid: { value: new THREE.Color(0xa8d4f2) }, bot: { value: new THREE.Color(0xffd9a0) } },
@@ -1571,7 +1683,10 @@ function init() {
         col = mix(col, vec3(0.55, 0.75, 0.92), fres * 0.75);
         vec3 H = normalize(uSun + V);
         float spec = pow(max(dot(n, H), 0.0), 180.0) * 2.2;
-        col += vec3(1.0, 0.95, 0.8) * spec;
+        float sparkle = pow(max(dot(n, H), 0.0), 700.0) * 3.5;
+        col += vec3(1.0, 0.95, 0.8) * spec + vec3(1.0, 0.98, 0.9) * sparkle;
+        float dist = length(cameraPosition.xz - vWorld.xz);
+        col = mix(col, vec3(0.62, 0.76, 0.9), smoothstep(300.0, 1400.0, dist));
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
@@ -1581,6 +1696,7 @@ function init() {
   scene.add(water);
   scene.userData.waterMat = waterMat;
   buildCity();
+  makePalms();
   makePlayerMesh();
   for (let i = 0; i < 32; i++) {
     let x, z, tries = 0;
@@ -2215,6 +2331,13 @@ function animate() {
     if (wastedTimer > 0) { wastedTimer -= dt; if (wastedTimer <= 0) respawn(false); }
     else if (bustedTimer > 0) { bustedTimer -= dt; if (bustedTimer <= 0) respawn(true); }
     else {
+      const sunL = scene.userData.sun;
+      sunL.position.set(player.pos.x + 120, 180, player.pos.z + 60);
+      sunL.target.position.set(player.pos.x, 0, player.pos.z);
+      for (const cl of scene.userData.clouds) {
+        cl.position.x += dt * 2.2;
+        if (cl.position.x > 1600) cl.position.x = -1600;
+      }
       if (mode === 'walk') updateWalk(dt);
       else if (mode === 'car') updateCar(dt);
       else if (mode === 'plane') updatePlane(dt);
