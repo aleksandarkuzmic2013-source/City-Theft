@@ -39,6 +39,9 @@ Einfach `index.html` in einem modernen Browser öffnen – alles (inkl. Three.js
   - **Bank:** Hinten liegt der **Tresor** – **E** halten = knacken (dauert) oder **J** = sprengen (Alarm-Gefahr). Ocean Bank: **$50.000–100.000**, Downtown Bank: **$15.000–20.000**.
   - **Waffenladen & Werkstatt:** Nicht ausraubbar – nur zum Kaufen.
 - **💵 Dealer (D auf der Karte):** Verkauft deinen 💎 Schmuck – pro Stück $300–900. Bei Busted wird der Schmuck beschlagnahmt!
+- **🏎️ Dein Auto:** Ein goldener Sportwagen steht immer am Penthouse. Nach Wasted/Busted kommt er dorthin zurück (oder wird neu angeschafft, falls du ihn verkauft hast).
+- **⛽ Tankstellen:** Jetzt 4 Stück auf der Karte (T).
+- **🏙️ Gebäude-Vielfalt:** Runde Türme, Glas-Hochhäuser, Treppen-Türme, L-Formen – manche Läden haben ein **2. Stockwerk mit eigenem Schild** (z.B. kleine BANK über dem Frisör) und Außentreppe.
 - **Polizei (Eskalation):** Sie verfolgt dich zuerst – geschossen wird erst, wenn du selbst zielt oder schießt. Ansonsten wird **getasert** (du bist kurz gelähmt und wirst verhaftet). Busted bei Berührung mit 1 Stern. Wasted → Penthouse, Busted → Polizeiwache (je mit Geldverlust).
 - **🙈 Entkommen:** Versteck dich! Wenn dich **30 Sekunden lang kein Polizist sieht**, geben sie auf und alle Sterne verschwinden (Countdown wird im HUD angezeigt). Jedes neue Verbrechen setzt den Timer zurück.
 - **Einkaufen:** Vor Waffenladen/Kleiderladen/Werkstatt/Dealer zeigt das HUD einen **R-Hinweis** – du kannst das Menü auch direkt aus dem Auto mit **R** öffnen (Werkstatt-Verkauf sogar im Sitz).

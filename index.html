@@ -389,14 +389,16 @@ const LOC = [
   { t: 'jewelry', name: 'Luxus Juwelier', i: -3, j: 2, f: 0 },
   { t: 'gas', name: 'Tankstelle Nord', i: 2, j: -1, f: 1 },
   { t: 'gas', name: 'Tankstelle Süd', i: -1, j: 3, f: 0 },
-  { t: 'clothes', name: 'Miami Threads', i: -1, j: 0, f: 2 },
+  { t: 'gas', name: 'Tankstelle Ost', i: -1, j: 2, f: 1 },
+  { t: 'gas', name: 'Coast Tankstelle', i: 1, j: 2, f: 3 },
+  { t: 'clothes', name: 'Miami Threads', i: -1, j: 0, f: 2, up: 'BÜRO' },
   { t: 'clothes', name: 'Beach Outfits', i: 2, j: 2, f: 0 },
   { t: 'barber', name: 'Cut & Go', i: 0, j: -2, f: 1 },
-  { t: 'barber', name: 'Frisör Deluxe', i: -3, j: 0, f: 2 },
+  { t: 'barber', name: 'Frisör Deluxe', i: -3, j: 0, f: 2, up: 'BANK' },
   { t: 'gun', name: 'Waffenladen', i: 1, j: -1, f: 2 },
   { t: 'workshop', name: 'Auto Werkstatt', i: -2, j: 1, f: 0 },
   { t: 'restaurant', name: 'Beach Diner', i: 0, j: 0, f: 3 },
-  { t: 'restaurant', name: 'Sunset Grill', i: 2, j: 0, f: 1 },
+  { t: 'restaurant', name: 'Sunset Grill', i: 2, j: 0, f: 1, up: 'APARTMENT' },
   { t: 'dealer', name: 'Hehler Tony', i: 1, j: 1, f: 0 },
 ];
 function buildCity() {
@@ -439,22 +441,71 @@ function buildCity() {
       const w = big ? rr(26, 34) : rr(14, 18), d = big ? rr(26, 34) : rr(14, 18);
       const h = big ? rr(35, 95) : rr(14, 60);
       const ox = big ? 0 : spots[k][0] + rr(-3, 3), oz = big ? 0 : spots[k][1] + rr(-3, 3);
-      const tex = pick(windowTexes).clone(); tex.needsUpdate = true;
-      tex.repeat.set(Math.max(1, Math.round(w / 6)), Math.max(1, Math.round(h / 6)));
-      const mat = new THREE.MeshLambertMaterial({ map: tex });
-      const b = box(w, h, d, 0xffffff, bx + ox, h / 2 + 0.3, bz + oz, scene, mat);
-      box(w * 0.9, 1.2, d * 0.9, 0x51565e, bx + ox, h + 0.9, bz + oz);
-      if (h > 45) {
-        box(2.4, 1.6, 2.4, 0x777d86, bx + ox + w * 0.22, h + 1.9, bz + oz + d * 0.22);
-        box(1.8, 1.1, 1.8, 0x8d939c, bx + ox - w * 0.24, h + 1.7, bz + oz - d * 0.24);
-        box(0.25, 6, 0.25, 0x2b2f36, bx + ox, h + 4.8, bz + oz);
+      const shape = big ? pick(['box', 'stepped', 'round', 'glass']) : pick(['box', 'box', 'L', 'stepped', 'round']);
+      const topX = bx + ox, topZ = bz + oz;
+      const mkMat = (ww, hh) => {
+        const tex = pick(windowTexes).clone(); tex.needsUpdate = true;
+        tex.repeat.set(Math.max(1, Math.round(ww / 6)), Math.max(1, Math.round(hh / 6)));
+        return new THREE.MeshLambertMaterial({ map: tex });
+      };
+      const addAnt = (topY) => {
+        box(0.25, 6, 0.25, 0x2b2f36, topX, topY + 3.9, topZ);
         const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff2222 }));
-        beacon.position.set(bx + ox, h + 8.1, bz + oz);
+        beacon.position.set(topX, topY + 7.2, topZ);
         scene.add(beacon);
-      } else if (rand() < 0.5) {
-        box(2.2, 1.3, 2.2, 0x8d939c, bx + ox + rr(-w / 4, w / 4), h + 1.7, bz + oz + rr(-d / 4, d / 4));
+      };
+      if (shape === 'round') {
+        const r = Math.min(w, d) / 2;
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, h, 14), mkMat(w, h));
+        cyl.position.set(topX, h / 2 + 0.3, topZ);
+        cyl.castShadow = true; cyl.receiveShadow = true; scene.add(cyl);
+        box(r * 1.7, 1.2, r * 1.7, 0x51565e, topX, h + 0.9, topZ);
+        if (h > 45) addAnt(h + 1.5);
+        else if (rand() < 0.5) box(2, 1.2, 2, 0x8d939c, topX, h + 1.6, topZ);
+        addCollider(topX - r, topZ - r, topX + r, topZ + r);
+        continue;
       }
-      addCollider(bx + ox - w / 2, bz + oz - d / 2, bx + ox + w / 2, bz + oz + d / 2);
+      if (shape === 'glass') {
+        const gm = new THREE.MeshPhongMaterial({ color: 0x3f5e78, shininess: 120, specular: 0x99bbdd, transparent: true, opacity: 0.88 });
+        box(w, h, d, 0xffffff, topX, h / 2 + 0.3, topZ, scene, gm);
+        box(w * 0.9, 1.2, d * 0.9, 0x2b2f36, topX, h + 0.9, topZ);
+        if (h > 45) addAnt(h + 1.5);
+        addCollider(topX - w / 2, topZ - d / 2, topX + w / 2, topZ + d / 2);
+        continue;
+      }
+      if (shape === 'stepped') {
+        const h1 = h * 0.55, h2 = h * 0.45;
+        box(w, h1, d, 0xffffff, topX, h1 / 2 + 0.3, topZ, scene, mkMat(w, h1));
+        box(w * 0.92, 1, d * 0.92, 0x51565e, topX, h1 + 0.7, topZ);
+        box(w * 0.6, h2, d * 0.6, 0xffffff, topX, h1 + h2 / 2 + 1.1, topZ, scene, mkMat(w * 0.6, h2));
+        box(w * 0.5, 1, d * 0.5, 0x51565e, topX, h1 + h2 + 1.6, topZ);
+        if (h > 60) addAnt(h1 + h2 + 2);
+        addCollider(topX - w / 2, topZ - d / 2, topX + w / 2, topZ + d / 2);
+        continue;
+      }
+      if (shape === 'L') {
+        const d1 = d * 0.55, w2 = w * 0.45, d2 = d * 0.45;
+        box(w, h, d1, 0xffffff, topX, h / 2 + 0.3, topZ - (d - d1) / 2, scene, mkMat(w, h));
+        box(w2, h, d2, 0xffffff, topX + w / 2 - w2 / 2, h / 2 + 0.3, topZ + d / 2 - d2 / 2, scene, mkMat(w2, h));
+        box(w * 0.9, 1.2, d1 * 0.9, 0x51565e, topX, h + 0.9, topZ - (d - d1) / 2);
+        box(w2 * 0.9, 1.2, d2 * 0.9, 0x51565e, topX + w / 2 - w2 / 2, h + 0.9, topZ + d / 2 - d2 / 2);
+        if (h > 45) addAnt(h + 1.5);
+        else if (rand() < 0.5) box(2.2, 1.3, 2.2, 0x8d939c, topX - w / 4, h + 1.7, topZ - (d - d1) / 2);
+        addCollider(topX - w / 2, topZ - d / 2, topX + w / 2, topZ - d / 2 + d1);
+        addCollider(topX + w / 2 - w2, topZ - d / 2 + d1, topX + w / 2, topZ + d / 2);
+        continue;
+      }
+      const mat = mkMat(w, h);
+      box(w, h, d, 0xffffff, topX, h / 2 + 0.3, topZ, scene, mat);
+      box(w * 0.9, 1.2, d * 0.9, 0x51565e, topX, h + 0.9, topZ);
+      if (h > 45) {
+        box(2.4, 1.6, 2.4, 0x777d86, topX + w * 0.22, h + 1.9, topZ + d * 0.22);
+        box(1.8, 1.1, 1.8, 0x8d939c, topX - w * 0.24, h + 1.7, topZ - d * 0.24);
+        addAnt(h + 1.5);
+      } else if (rand() < 0.5) {
+        box(2.2, 1.3, 2.2, 0x8d939c, topX + rr(-w / 4, w / 4), h + 1.7, topZ + rr(-d / 4, d / 4));
+      }
+      addCollider(topX - w / 2, topZ - d / 2, topX + w / 2, topZ + d / 2);
     }
   }
   buildAirport();
@@ -544,6 +595,24 @@ function buildStore(l) {
     sign.position.set(cx + sp[0], 4.2, cz + sp[1]);
     sign.rotation.y = Math.atan2(-DIRS[l.f][0], -DIRS[l.f][1]) + Math.PI;
     g.add(sign);
+    if (l.up) {
+      const w2 = l.f < 2 ? 14.6 : 10.6, d2 = l.f < 2 ? 10.6 : 14.6;
+      const upTex = makeWindowTexture(0.45).clone(); upTex.needsUpdate = true;
+      upTex.repeat.set(5, 2);
+      box(w2, 3.4, d2, 0xffffff, cx, 6.6, cz, g, new THREE.MeshLambertMaterial({ map: upTex }));
+      box(w2 + 0.6, 0.5, d2 + 0.6, 0x51565e, cx, 8.55, cz, g);
+      const sp3 = localPos(l.f, 8.3, 0);
+      const st = l.f < 2
+        ? box(1.5, 0.35, 9.5, 0x9aa0a8, cx + sp3[0], 2.6, cz + sp3[1], g)
+        : box(9.5, 0.35, 1.5, 0x9aa0a8, cx + sp3[0], 2.6, cz + sp3[1], g);
+      if (l.f < 2) st.rotation.x = 0.55; else st.rotation.z = -0.55;
+      const upSign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.8),
+        new THREE.MeshBasicMaterial({ map: makeSignTexture(l.up, '#123c66', '#ffd23f') }));
+      const usp = localPos(l.f, 0, 5.9);
+      upSign.position.set(cx + usp[0], 7, cz + usp[1]);
+      upSign.rotation.y = Math.atan2(-DIRS[l.f][0], -DIRS[l.f][1]) + Math.PI;
+      g.add(upSign);
+    }
   }
   let counter = null;
   if (l.t !== 'workshop' && l.t !== 'gas') {
@@ -710,6 +779,21 @@ function makeCarMesh(color) {
   for (const s of [-1, 1]) box(0.1, 0.25, 0.5, 0xfff3b0, s * 0.75, 0.8, 2.32, g, new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
   for (const s of [-1, 1]) box(0.1, 0.2, 0.4, 0xff3333, s * 0.75, 0.8, -2.32, g, new THREE.MeshBasicMaterial({ color: 0xff3333 }));
   return g;
+}
+let ownCar = null;
+function ensureOwnCar() {
+  const ox = PENT.i * 60 + 14, oz = PENT.j * 60 + 5;
+  if (ownCar && parked.includes(ownCar)) {
+    ownCar.group.position.set(ox, 0, oz);
+    ownCar.group.rotation.y = Math.PI / 2;
+    ownCar.speed = 0;
+    return;
+  }
+  const g = makeCarMesh(0xd8a820);
+  g.position.set(ox, 0, oz); g.rotation.y = Math.PI / 2;
+  scene.add(g);
+  ownCar = { group: g, type: CAR_TYPES[1], speed: 0, yaw: g.rotation.y, health: 100, trunk: [], own: true };
+  parked.push(ownCar);
 }
 function makeParkedCars() {
   for (let n = 0; n < 22; n++) {
@@ -1731,6 +1815,7 @@ function init() {
     makeNPC(x, z, false);
   }
   makeParkedCars();
+  ensureOwnCar();
   makeTraffic();
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -2316,6 +2401,7 @@ function respawn(busted) {
     player.mesh.visible = true;
   }
   const p = busted ? POLICE_ST : PENTHOUSE;
+  ensureOwnCar();
   player.pos.set(p.x, 0, p.z);
   stunned = 0; aiming = false;
   const fee = Math.floor(playerMoney * (busted ? 0.15 : 0.2));
@@ -2411,7 +2497,7 @@ document.getElementById('startBtn').addEventListener('click', () => {
   initAudio();
   document.getElementById('intro').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
-  document.getElementById('missionTip').textContent = 'Tipp: Drücke M für die Karte – raube einen Juwelier (J) oder eine Bank (B) aus!';
+  document.getElementById('missionTip').textContent = '🏎️ Dein goldener Sportwagen steht am Penthouse! Tipp: M = Karte, E = ausrauben.';
   document.getElementById('missionTip').classList.remove('hidden');
   setTimeout(() => document.getElementById('missionTip').classList.add('hidden'), 15000);
   running = true;
