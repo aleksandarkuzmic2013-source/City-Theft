@@ -214,10 +214,31 @@ const rr = (a, b) => a + rand() * (b - a);
 const pick = arr => arr[Math.floor(rand() * arr.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-function addCollider(minX, minZ, maxX, maxZ) { colliders.push({ minX, minZ, maxX, maxZ }); }
-function collides(x, z, r) {
-  for (const c of colliders) if (x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r) return true;
+function addCollider(minX, minZ, maxX, maxZ, base = 0, top = 4.5) { colliders.push({ minX, minZ, maxX, maxZ, base, top }); }
+function collides(x, z, r, y = 0) {
+  for (const c of colliders) {
+    if (c.base > 0 && !(y + 1.7 > c.base && y < c.top)) continue;
+    if (x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r) return true;
+  }
   return false;
+}
+const FLOOR_Y = 5.1;
+function worldToLocal(s, x, z) {
+  const wx = x - s.cx, wz = z - s.cz, d = DIRS[s.f];
+  return [d[1] * wx - d[0] * wz, d[0] * wx + d[1] * wz];
+}
+function groundHeightAt(x, z) {
+  for (const s of stores) {
+    if (!s.up) continue;
+    const [lx, lz] = worldToLocal(s, x, z);
+    if (s.f < 2) {
+      if (Math.abs(lx - 8.3) < 1.3 && Math.abs(lz) < 4.75) return clamp((4.75 - lz) / 9.5, 0, 1) * FLOOR_Y;
+    } else {
+      if (Math.abs(lz - 8.3) < 1.3 && Math.abs(lx) < 4.75) return clamp((4.75 - lx) / 9.5, 0, 1) * FLOOR_Y;
+    }
+    if (Math.abs(lx) < 7.3 && Math.abs(lz) < 5.3) return FLOOR_Y;
+  }
+  return 0;
 }
 function notify(text) {
   const n = document.createElement('div');
@@ -571,6 +592,7 @@ function wallWithGap(g, cx, cz, f, along, gapW) {
 function buildStore(l) {
   const style = STORE_STYLE[l.t];
   const casesLocal = [];
+  let upSafe = null;
   const bx = l.i * 60, bz = l.j * 60;
   const cx = bx + DIRS[l.f][0] * 12, cz = bz + DIRS[l.f][1] * 12;
   const g = new THREE.Group(); scene.add(g);
@@ -596,20 +618,59 @@ function buildStore(l) {
     sign.rotation.y = Math.atan2(-DIRS[l.f][0], -DIRS[l.f][1]) + Math.PI;
     g.add(sign);
     if (l.up) {
-      const w2 = l.f < 2 ? 14.6 : 10.6, d2 = l.f < 2 ? 10.6 : 14.6;
+      const H = 3.4;
+      const halfW = l.f < 2 ? 7.3 : 5.3, halfD = l.f < 2 ? 5.3 : 7.3;
       const upTex = makeWindowTexture(0.45).clone(); upTex.needsUpdate = true;
       upTex.repeat.set(5, 2);
-      box(w2, 3.4, d2, 0xffffff, cx, 6.6, cz, g, new THREE.MeshLambertMaterial({ map: upTex }));
-      box(w2 + 0.6, 0.5, d2 + 0.6, 0x51565e, cx, 8.55, cz, g);
+      const upMat = new THREE.MeshLambertMaterial({ map: upTex });
+      box(halfW * 2, 0.3, halfD * 2, 0xb8b2a4, cx, FLOOR_Y - 0.15, cz, g);
+      const addUpWall = (lx1, lz1, lx2, lz2) => {
+        const p1 = localPos(l.f, lx1, lz1), p2 = localPos(l.f, lx2, lz2);
+        const wx = (p1[0] + p2[0]) / 2, wz = (p1[1] + p2[1]) / 2;
+        const len = Math.hypot(lx2 - lx1, lz2 - lz1);
+        const alongX = Math.abs(lx2 - lx1) > Math.abs(lz2 - lz1);
+        box(alongX ? len : 0.4, H, alongX ? 0.4 : len, 0xffffff, cx + wx, FLOOR_Y + H / 2, cz + wz, g, upMat);
+        addCollider(cx + wx - (alongX ? len / 2 : 0.25), cz + wz - (alongX ? 0.25 : len / 2),
+          cx + wx + (alongX ? len / 2 : 0.25), cz + wz + (alongX ? 0.25 : len / 2), FLOOR_Y, FLOOR_Y + H);
+      };
+      addUpWall(-halfW, halfD, halfW, halfD);
+      addUpWall(-halfW, -halfD, halfW, -halfD);
+      addUpWall(-halfW, -halfD, -halfW, halfD);
+      if (l.f < 2) {
+        addUpWall(7.3, -2.6, 7.3, 5.3);
+      } else {
+        addUpWall(-2.6, 7.3, 5.3, 7.3);
+      }
+      box(halfW * 2 + 0.6, 0.4, halfD * 2 + 0.6, 0x51565e, cx, FLOOR_Y + H + 0.2, cz, g);
       const sp3 = localPos(l.f, 8.3, 0);
       const st = l.f < 2
         ? box(1.5, 0.35, 9.5, 0x9aa0a8, cx + sp3[0], 2.6, cz + sp3[1], g)
         : box(9.5, 0.35, 1.5, 0x9aa0a8, cx + sp3[0], 2.6, cz + sp3[1], g);
       if (l.f < 2) st.rotation.x = 0.55; else st.rotation.z = -0.55;
+      if (l.up === 'BANK') {
+        const ctp = localPos(l.f, 0, -2.5);
+        box(5, 1.1, 1.1, 0x6b4a2f, cx + ctp[0], FLOOR_Y + 0.55, cz + ctp[1], g);
+        addCollider(cx + ctp[0] - 2.5, cz + ctp[1] - 0.7, cx + ctp[0] + 2.5, cz + ctp[1] + 0.7, FLOOR_Y, FLOOR_Y + 1.2);
+        const sp4 = localPos(l.f, -4.5, -4);
+        box(1.6, 1.5, 1.2, 0x4a4f58, cx + sp4[0], FLOOR_Y + 0.75, cz + sp4[1], g);
+        box(0.2, 1.1, 0.9, 0x2b2f36, cx + sp4[0] + DIRS[l.f][0] * 0.75, FLOOR_Y + 0.75, cz + sp4[1] + DIRS[l.f][1] * 0.75, g);
+        addCollider(cx + sp4[0] - 0.9, cz + sp4[1] - 0.7, cx + sp4[0] + 0.9, cz + sp4[1] + 0.7, FLOOR_Y, FLOOR_Y + 1.6);
+        upSafe = { x: cx + sp4[0], z: cz + sp4[1], open: false, dur: 8 };
+      } else if (l.up === 'BÜRO') {
+        for (const sx2 of [-3, 3]) {
+          const dp2 = localPos(l.f, sx2, -2);
+          box(2.2, 0.8, 1.2, 0x8a5a2f, cx + dp2[0], FLOOR_Y + 0.4, cz + dp2[1], g);
+          addCollider(cx + dp2[0] - 1.1, cz + dp2[1] - 0.6, cx + dp2[0] + 1.1, cz + dp2[1] + 0.6, FLOOR_Y, FLOOR_Y + 1);
+        }
+      } else if (l.up === 'APARTMENT') {
+        const bp = localPos(l.f, 3, -3);
+        box(2.2, 0.5, 3, 0xc94f6d, cx + bp[0], FLOOR_Y + 0.25, cz + bp[1], g);
+        addCollider(cx + bp[0] - 1.1, cz + bp[1] - 1.5, cx + bp[0] + 1.1, cz + bp[1] + 1.5, FLOOR_Y, FLOOR_Y + 0.6);
+      }
       const upSign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.8),
         new THREE.MeshBasicMaterial({ map: makeSignTexture(l.up, '#123c66', '#ffd23f') }));
       const usp = localPos(l.f, 0, 5.9);
-      upSign.position.set(cx + usp[0], 7, cz + usp[1]);
+      upSign.position.set(cx + usp[0], FLOOR_Y + 1.9, cz + usp[1]);
       upSign.rotation.y = Math.atan2(-DIRS[l.f][0], -DIRS[l.f][1]) + Math.PI;
       g.add(upSign);
     }
@@ -739,14 +800,14 @@ function buildStore(l) {
       ...l, cx, cz, camX, camZ, camMesh: cam, camLed: led,
       robX: cx + robP[0], robZ: cz + robP[1],
       footage: false, reported: false, camTimer: 0, robbedCount: 0, cooldown: 0,
-      cases: casesLocal, safeX, safeZ, safeOpen: false, safeDur, aimT: 0, cashierNpc: null,
+      cases: casesLocal, safeX, safeZ, safeOpen: false, safeDur, aimT: 0, cashierNpc: null, upSafe,
       doorX: cx + DIRS[l.f][0] * 8, doorZ: cz + DIRS[l.f][1] * 8,
     });
   } else {
     stores.push({
       ...l, cx, cz, camX: null, camZ: null, camMesh: null, camLed: null,
       footage: false, reported: false, camTimer: 0, robbedCount: 0, cooldown: 0,
-      cases: casesLocal, safeX, safeZ, safeOpen: false, safeDur, aimT: 0, cashierNpc: null,
+      cases: casesLocal, safeX, safeZ, safeOpen: false, safeDur, aimT: 0, cashierNpc: null, upSafe,
       robX: cx, robZ: cz, doorX: cx + DIRS[l.f][0] * 8, doorZ: cz + DIRS[l.f][1] * 8,
     });
   }
@@ -1170,13 +1231,14 @@ function updateWalk(dt) {
     const spd = (inWater ? 2.2 : 4.2) * sprint;
     const nx = player.pos.x + mv.x * spd * dt;
     const nz = player.pos.z + mv.z * spd * dt;
-    if (!collides(nx, player.pos.z, 0.5)) player.pos.x = nx;
-    if (!collides(player.pos.x, nz, 0.5)) player.pos.z = nz;
+    if (!collides(nx, player.pos.z, 0.5, player.pos.y)) player.pos.x = nx;
+    if (!collides(player.pos.x, nz, 0.5, player.pos.y)) player.pos.z = nz;
     player.pos.z = Math.min(player.pos.z, WATER_Z + 7);
     player.pos.x = clamp(player.pos.x, -240, 260);
     player.pos.z = clamp(player.pos.z, -240, 260);
   }
-  player.pos.y = player.pos.z > WATER_Z ? -0.55 : 0;
+  const gh = player.pos.z > WATER_Z ? -0.55 : groundHeightAt(player.pos.x, player.pos.z);
+  player.pos.y += (gh - player.pos.y) * Math.min(1, dt * (gh > player.pos.y ? 14 : 9));
   player.mesh.position.copy(player.pos);
   player.mesh.rotation.y = player.yaw;
   const t = clock.elapsedTime;
@@ -1436,7 +1498,7 @@ function updateCop(c, dt) {
     p.lLeg.rotation.x = sw; p.rLeg.rotation.x = -sw;
     p.lArm.rotation.x = -sw * 0.7; p.rArm.rotation.x = sw * 0.7;
   }
-  if (!hostile && dist < 3.4 && getStars() > 0 && !gunDrawn) {
+  if (!hostile && dist < 3.4 && player.pos.y < 2 && getStars() > 0 && !gunDrawn) {
     c.taseCd = (c.taseCd || 0) - dt;
     if (c.taseCd <= 0) {
       c.taseCd = 3.5;
@@ -1458,7 +1520,7 @@ function updateCop(c, dt) {
       }
     }
   }
-  if (dist < 1.7 && mode === 'walk' && (stunned > 0 || (getStars() === 1 && !gunDrawn))) {
+  if (dist < 1.7 && mode === 'walk' && player.pos.y < 2 && (stunned > 0 || (getStars() === 1 && !gunDrawn))) {
     busted();
   }
 }
@@ -1573,6 +1635,10 @@ function nearestInteraction() {
       const dSafe = Math.hypot(player.pos.x - s.safeX, player.pos.z - s.safeZ);
       if (dSafe < 2.8 && dSafe < bd) { best = { kind: 'safe', store: s }; bd = dSafe; }
     }
+    if (s.upSafe && !s.upSafe.open && player.pos.y > 3) {
+      const dSafe = Math.hypot(player.pos.x - s.upSafe.x, player.pos.z - s.upSafe.z);
+      if (dSafe < 2.6 && dSafe < bd) { best = { kind: 'safe', store: s, up: true }; bd = dSafe; }
+    }
     for (const cse of s.cases) {
       if (cse.broken) continue;
       const dC = Math.hypot(player.pos.x - cse.x, player.pos.z - cse.z);
@@ -1606,28 +1672,32 @@ function nearestInteraction() {
   }
   return best;
 }
-function startSafeCrack(s) {
-  if (s.safeOpen) return;
-  robbery = { kind: 'safe', store: s, t: 0, dur: s.safeDur };
+function startSafeCrack(s, up) {
+  if (up ? s.upSafe.open : s.safeOpen) return;
+  robbery = { kind: 'safe', store: s, up: !!up, t: 0, dur: up ? s.upSafe.dur : s.safeDur };
   document.getElementById('robWrap').classList.remove('hidden');
-  document.getElementById('robLabel').textContent = '🔓 Tresor knacken …';
+  document.getElementById('robLabel').textContent = up ? '🔓 Kleinen Bank-Tresor knacken …' : '🔓 Tresor knacken …';
   beep(300, 0.15, 'square', 0.06);
 }
-function blowSafe(s) {
-  if (s.safeOpen) return;
-  s.safeOpen = true;
+function blowSafe(s, up) {
+  if (up ? s.upSafe.open : s.safeOpen) return;
+  if (up) s.upSafe.open = true; else s.safeOpen = true;
   notify('💥 BUMM! Tresor gesprengt!');
-  openSafeLoot(s, true);
+  openSafeLoot(s, true, up);
 }
-function openSafe(s) {
-  s.safeOpen = true;
+function openSafe(s, up) {
+  if (up) s.upSafe.open = true; else s.safeOpen = true;
   notify('🔓 Tresor geknackt!');
-  openSafeLoot(s, false);
+  openSafeLoot(s, false, up);
 }
-function openSafeLoot(s, blown) {
+function openSafeLoot(s, blown, up) {
   cancelRobbery();
   sfxCash();
-  if (s.t === 'bank') {
+  if (up) {
+    const cash = Math.floor(rr(6000, 12000));
+    playerMoney += cash;
+    notify(`$${cash} aus dem kleinen Bank-Tresor!`);
+  } else if (s.t === 'bank') {
     const cash = Math.floor(rr(s.vault[0], s.vault[1]));
     playerMoney += cash;
     notify(`$${cash} aus dem Tresor!`);
@@ -1699,14 +1769,16 @@ function cancelRobbery() {
 function updateRobbery(dt) {
   if (!robbery || robbery.kind === 'cam') return;
   const s = robbery.store;
-  if (!keys['e'] || Math.hypot(player.pos.x - s.safeX, player.pos.z - s.safeZ) > 3) { cancelRobbery(); return; }
+  const sx = robbery.up ? s.upSafe.x : s.safeX, sz = robbery.up ? s.upSafe.z : s.safeZ;
+  if (!keys['e'] || Math.hypot(player.pos.x - sx, player.pos.z - sz) > 3 || (robbery.up && player.pos.y < 3)) { cancelRobbery(); return; }
   robbery.t += dt;
   document.getElementById('robFill').style.width = Math.min(100, robbery.t / robbery.dur * 100) + '%';
   if (Math.floor(robbery.t * 3) !== Math.floor((robbery.t - dt) * 3)) beep(500, 0.06, 'square', 0.05);
   if (robbery.t >= robbery.dur) {
     const s2 = robbery.store;
+    const up = robbery.up;
     cancelRobbery();
-    openSafe(s2);
+    openSafe(s2, up);
   }
 }
 
@@ -1885,7 +1957,7 @@ function onKeyDown(e) {
   if (k === 't') { toggleWeapon(); return; }
   if (k === 'e') {
     const it = nearestInteraction();
-    if (it && it.kind === 'safe') startSafeCrack(it.store);
+    if (it && it.kind === 'safe') startSafeCrack(it.store, it.up);
     else if (it && it.kind === 'cam') startCamDelete(it.store);
     else if (it && it.kind === 'trunk') openTrunkMenu(it.car);
     else if (it && it.kind === 'home') openHomeMenu();
@@ -1897,7 +1969,7 @@ function onKeyDown(e) {
   }
   if (k === 'j') {
     const it = nearestInteraction();
-    if (it && it.kind === 'safe') blowSafe(it.store);
+    if (it && it.kind === 'safe') blowSafe(it.store, it.up);
   }
   if (k === 'f') {
     if (mode !== 'walk') { exitVehicle(); return; }
@@ -2421,7 +2493,7 @@ function updatePrompt() {
   if (!it) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   if (it.kind === 'safe') {
-    const loot = it.store.t === 'bank' ? `ca. $${it.store.vault[0]}–${it.store.vault[1]}` : 'Schmuck (Dealer verkauft)';
+    const loot = it.up ? 'ca. $6000–12000' : it.store.t === 'bank' ? `ca. $${it.store.vault[0]}–${it.store.vault[1]}` : 'Schmuck (Dealer verkauft)';
     el.innerHTML = `<b>E</b> halten: Tresor knacken (${loot}) &nbsp;·&nbsp; <b>J</b>: sprengen`;
   } else if (it.kind === 'case') {
     el.innerHTML = '<b>F</b>: Vitrine einschlagen 💎 (1–2× schlagen)';
