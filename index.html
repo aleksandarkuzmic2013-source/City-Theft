@@ -34,6 +34,7 @@
   #stars { position:absolute; top:14px; right:18px; text-align:right; }
   #starRow { font-size:30px; letter-spacing:2px; text-shadow:0 0 10px rgba(255,210,80,.8), 0 2px 4px #000; color:rgba(255,255,255,.25); }
   #starRow .on { color:#ffd23f; }
+  #evade { font-size:14px; font-weight:700; color:#7dff9a; margin-top:4px; text-shadow:0 1px 3px #000; }
   #redRow { margin-top:2px; font-size:15px; letter-spacing:6px; min-height:20px; }
   #redRow span { filter:drop-shadow(0 0 6px rgba(255,40,40,.9)); }
   #prompt { position:absolute; bottom:14%; left:50%; transform:translateX(-50%); font-size:17px; font-weight:700; color:#fff;
@@ -109,6 +110,7 @@
   <div id="stars">
     <div id="starRow"></div>
     <div id="redRow"></div>
+    <div id="evade" class="hidden"></div>
   </div>
   <div id="crosshair" class="hidden"></div>
   <div id="missionTip" class="hidden"></div>
@@ -166,6 +168,7 @@ let playerShotAt = -999;
 let stunned = 0;
 let knownOutfitIdx = -1;
 let heat = 0, murders = 0, heatTimer = 0;
+let wantedOff = false, lastSeen = -999;
 let knownWeapon = false, knownCamera = false, knownOutfit = false, knownCar = false;
 let outfitIdx = 0;
 let lastCrime = -999;
@@ -875,6 +878,7 @@ function applyOutfit(idx) {
 }
 
 function getStars() {
+  if (wantedOff) return 0;
   const crimeHeat = Math.min(3, heat);
   const murderStars = Math.min(5, Math.floor(murders / 3));
   return Math.max(crimeHeat, murderStars);
@@ -888,6 +892,8 @@ function scare(radius) {
 function commitCrime(weight, kind) {
   lastCrime = clock.elapsedTime;
   heat = Math.min(6, heat + weight);
+  wantedOff = false;
+  lastSeen = clock.elapsedTime;
   const armed = weaponDrawn && WEAPONS[selectedWeapon].id !== 'fists';
   for (const n of npcs) {
     if (n.dead) continue;
@@ -908,6 +914,8 @@ function commitCrime(weight, kind) {
 }
 function witnessReport(n) {
   heat = Math.min(6, heat + (n.reportWeight || 1));
+  wantedOff = false;
+  lastSeen = clock.elapsedTime;
   n.reportTimer = -1;
   notify('Ein Zeuge hat die Polizei angerufen!');
   updateWantedUI();
@@ -1424,10 +1432,25 @@ function updatePolice(dt) {
     }
     let near = false;
     for (const c of copCars) if (!c.deployed && c.group.position.distanceTo(player.pos) < 80) near = true;
-    for (const c of cops) if (c.group.position.distanceTo(player.pos) < 50) near = true;
+    for (const c of cops) if (c.group.position.distanceTo(player.pos) < 55) near = true;
+    if (near) lastSeen = clock.elapsedTime;
     ensureSiren(near);
+    const unseen = clock.elapsedTime - lastSeen;
+    const ev = document.getElementById('evade');
+    if (unseen > 2 && unseen <= 30) {
+      ev.classList.remove('hidden');
+      ev.textContent = `🙈 Versteckt! Entkommen in ${Math.ceil(30 - unseen)}s …`;
+    } else ev.classList.add('hidden');
+    if (unseen > 30) {
+      wantedOff = true;
+      heat = 0;
+      ev.classList.add('hidden');
+      notify('🎉 Du bist der Polizei entkommen!');
+      updateWantedUI();
+    }
   } else {
     ensureSiren(false);
+    document.getElementById('evade').classList.add('hidden');
     for (const c of cops) scene.remove(c.group);
     cops.length = 0;
     for (let i = copCars.length - 1; i >= 0; i--) {
@@ -1474,6 +1497,10 @@ function nearestInteraction() {
     if (s.camX !== null) {
       const dCam = Math.hypot(player.pos.x - s.camX, player.pos.z - s.camZ);
       if (dCam < 3.4 && dCam < bd && s.footage && !s.reported) { best = { kind: 'cam', store: s }; bd = dCam; }
+    }
+    if (['gun', 'clothes', 'workshop', 'dealer'].includes(s.t)) {
+      const dShop = Math.hypot(player.pos.x - s.robX, player.pos.z - s.robZ);
+      if (dShop < 4.5 && dShop < bd) { best = { kind: 'shop', store: s }; bd = dShop; }
     }
   }
   if (mode === 'walk') {
@@ -2279,6 +2306,7 @@ function respawn(busted) {
   robbery = null; deleteJob = null;
   document.getElementById('robWrap').classList.add('hidden');
   heat = 0; murders = 0; lastCrime = -999;
+  wantedOff = false; lastSeen = clock.elapsedTime;
   knownWeapon = false;
   weaponDrawn = false;
   updateWantedUI();
@@ -2314,7 +2342,8 @@ function updatePrompt() {
   } else if (it.kind === 'cam') {
     el.innerHTML = '<b>E</b> halten: 📷 Kamera-Videos löschen';
   } else if (it.kind === 'shop') {
-    el.innerHTML = '<b>R</b>: Menü öffnen';
+    const names = { gun: 'Waffen kaufen 🔫', clothes: 'Klamotten kaufen 👕', workshop: 'Werkstatt 🔧', dealer: 'Schmuck verkaufen 💵' };
+    el.innerHTML = `<b>R</b>: ${names[it.store.t] || 'Menü öffnen'}`;
   } else if (it.kind === 'enter') {
     const v = it.v;
     const name = v.kind === 'plane' ? 'Flugzeug' : v.kind === 'boat' ? 'Boot' : v.car.type.name;

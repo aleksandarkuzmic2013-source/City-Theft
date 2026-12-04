@@ -40,6 +40,8 @@ Einfach `index.html` in einem modernen Browser öffnen – alles (inkl. Three.js
   - **Waffenladen & Werkstatt:** Nicht ausraubbar – nur zum Kaufen.
 - **💵 Dealer (D auf der Karte):** Verkauft deinen 💎 Schmuck – pro Stück $300–900. Bei Busted wird der Schmuck beschlagnahmt!
 - **Polizei (Eskalation):** Sie verfolgt dich zuerst – geschossen wird erst, wenn du selbst zielt oder schießt. Ansonsten wird **getasert** (du bist kurz gelähmt und wirst verhaftet). Busted bei Berührung mit 1 Stern. Wasted → Penthouse, Busted → Polizeiwache (je mit Geldverlust).
+- **🙈 Entkommen:** Versteck dich! Wenn dich **30 Sekunden lang kein Polizist sieht**, geben sie auf und alle Sterne verschwinden (Countdown wird im HUD angezeigt). Jedes neue Verbrechen setzt den Timer zurück.
+- **Einkaufen:** Vor Waffenladen/Kleiderladen/Werkstatt/Dealer zeigt das HUD einen **R-Hinweis** – du kannst das Menü auch direkt aus dem Auto mit **R** öffnen (Werkstatt-Verkauf sogar im Sitz).
 - **Waffen-Regeln:** Max. **2 Waffen am Körper** – eine in der Hand, eine unauffällig **auf dem Rücken** (gilt nicht als gezogen). Alles andere gehört in den **Kofferraum**.
 - **Gepäckraum (E am Auto, max. 6 Plätze):** Waffen und Klamotten einlagern. **Outfit-Wechsel = Tarnung:** Die Polizei kennt nur das Outfit, das du beim Verbrechen getragen hast – wechsle die Klamotten und du bist anonym (roter Outfit-/Kamera-Stern weg).
 - **🏠 Penthouse:** Dein Zuhause und Spawn-Punkt (nach Wasted). Am Eingang: **Kleiderschrank** (alle gekauften Outfits) und **Waffenschrank** (unbegrenzter Lagerraum, den die Polizei nicht kennt).
