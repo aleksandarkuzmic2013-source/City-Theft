@@ -3,7 +3,7 @@
 Ein GTA-inspiriertes 3D-Open-World-Spiel im Browser (Three.js) – gesetzt in **Palm City**, einer Miami-artigen Stadt am Meer mit Hochhäusern, Strand, Flughafen und realistischen Straßen.
 
 ## Spielen
-Einfach `index.html` in einem modernen Browser öffnen (Internet nötig, da Three.js per CDN geladen wird). Am besten Chrome/Edge/Firefox Desktop.
+Einfach `index.html` in einem modernen Browser öffnen – alles (inkl. Three.js) steckt in dieser einen Datei, kein Internet nötig. Am besten Chrome/Edge/Firefox Desktop.
 
 ## Steuerung
 | Taste | Funktion |
