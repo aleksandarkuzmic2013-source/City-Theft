@@ -48,6 +48,7 @@ Einfach `index.html` in einem modernen Browser öffnen – alles (inkl. Three.js
 - **🙈 Entkommen:** Versteck dich! Wenn dich **30 Sekunden lang kein Polizist sieht**, geben sie auf und alle Sterne verschwinden (Countdown wird im HUD angezeigt). Jedes neue Verbrechen setzt den Timer zurück.
 - **Einkaufen:** Vor Waffenladen/Kleiderladen/Werkstatt/Dealer zeigt das HUD einen **R-Hinweis** – du kannst das Menü auch direkt aus dem Auto mit **R** öffnen (Werkstatt-Verkauf sogar im Sitz).
 - **Waffen-Regeln:** Max. **2 Waffen am Körper** – eine in der Hand, eine unauffällig **auf dem Rücken** (gilt nicht als gezogen). Alles andere gehört in den **Kofferraum**.
+- **🔫 Waffen im Waffenladen (R):** Baseballschläger $150 · PM-9-Munition $80 · Gewehr $800 · MP5 $1.100 · Schrotflinte $1.400 · Scharfschützengewehr $2.500 (Zielt mit Rechtsklick – Sniper zoomt stark!).
 - **Gepäckraum (E am Auto, max. 6 Plätze):** Waffen und Klamotten einlagern. **Outfit-Wechsel = Tarnung:** Die Polizei kennt nur das Outfit, das du beim Verbrechen getragen hast – wechsle die Klamotten und du bist anonym (roter Outfit-/Kamera-Stern weg).
 - **🏠 Penthouse:** Dein Zuhause und Spawn-Punkt (nach Wasted). Am Eingang: **Kleiderschrank** (alle gekauften Outfits) und **Waffenschrank** (unbegrenzter Lagerraum, den die Polizei nicht kennt).
 - **NPCs:** Passanten gehen erst ruhig weg und rennen erst los, wenn du sie nicht mehr siehst.

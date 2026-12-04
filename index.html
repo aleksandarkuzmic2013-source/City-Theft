@@ -190,6 +190,9 @@ const WEAPONS = [
   { id: 'bat', name: 'Baseballschläger', dmg: 80, melee: true, range: 2.6, owned: false },
   { id: 'pistol', name: 'PM-9', dmg: 100, melee: false, range: 80, owned: true },
   { id: 'rifle', name: 'Gewehr', dmg: 120, melee: false, range: 120, owned: false },
+  { id: 'smg', name: 'MP5', dmg: 60, melee: false, range: 90, owned: false },
+  { id: 'shotgun', name: 'Schrotflinte', dmg: 150, melee: false, range: 30, owned: false },
+  { id: 'sniper', name: 'Scharfschützengewehr', dmg: 250, melee: false, range: 160, owned: false },
 ];
 const OUTFITS = [
   { name: 'Straßen-Klamotten', shirt: 0x2e6db4, pants: 0x22262e, price: 0 },
@@ -1232,7 +1235,7 @@ function updateHUD() {
   document.getElementById('money').textContent = '$' + Math.floor(playerMoney) + (jewels > 0 ? ' · 💎' + jewels : '');
   document.getElementById('healthFill').style.width = clamp(playerHealth, 0, 100) + '%';
   const w = WEAPONS[selectedWeapon];
-  let info = w.name + (w.id === 'pistol' || w.id === 'rifle' ? ` (Munition: ${ammo})` : '');
+  let info = w.name + (!w.melee ? ` (Munition: ${ammo})` : '');
   info += weaponDrawn && w.id !== 'fists' ? ' – gezogen [T]' : ' – versteckt [T]';
   if (backWeapon) info += ' | Rücken: ' + WEAPONS.find(x => x.id === backWeapon).name;
   document.getElementById('weaponInfo').textContent = info;
@@ -1408,8 +1411,8 @@ function updateWalk(dt) {
     p.rArm.rotation.x = -1.6;
   }
   const w = WEAPONS[selectedWeapon];
-  p.gun.visible = weaponDrawn && w.id === 'pistol';
-  p.rifle.visible = weaponDrawn && w.id === 'rifle';
+  p.gun.visible = weaponDrawn && (w.id === 'pistol' || w.id === 'smg');
+  p.rifle.visible = weaponDrawn && ['rifle', 'shotgun', 'sniper'].includes(w.id);
   p.bat.visible = weaponDrawn && w.id === 'bat';
   p.backGun.visible = !!backWeapon;
   if (punchCd > 0) punchCd -= dt;
@@ -2197,7 +2200,7 @@ function updateCamera(dt) {
     camera.position.lerp(desired, 1 - Math.pow(0.002, dt));
     camera.lookAt(b.position.x, 1.4, b.position.z);
   }
-  const targetFov = aiming && mode === 'walk' ? 52 : 70;
+  const targetFov = aiming && mode === 'walk' ? (WEAPONS[selectedWeapon].id === 'sniper' ? 30 : 52) : 70;
   if (Math.abs(camera.fov - targetFov) > 0.3) {
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 8);
     camera.updateProjectionMatrix();
@@ -2213,7 +2216,7 @@ function showInventory() {
     const inHand = handId === w.id;
     const onBack = backWeapon === w.id;
     if (!inHand && !onBack) return;
-    html += `<div class="item ${inHand ? 'sel' : ''}" data-w="${w.id}"><span>${w.id === 'bat' ? '🏏' : '🔫'} ${w.name}${w.id === 'pistol' || w.id === 'rifle' ? ` (${ammo} Schuss)` : ''}${onBack ? ' – auf dem Rücken' : ' – in Hand'}</span><span class="price">${inHand ? (weaponDrawn ? 'gezogen' : 'bereit') : 'In Hand nehmen'}</span></div>`;
+    html += `<div class="item ${inHand ? 'sel' : ''}" data-w="${w.id}"><span>${w.id === 'bat' ? '🏏' : '🔫'} ${w.name}${!w.melee ? ` (${ammo} Schuss)` : ''}${onBack ? ' – auf dem Rücken' : ' – in Hand'}</span><span class="price">${inHand ? (weaponDrawn ? 'gezogen' : 'bereit') : 'In Hand nehmen'}</span></div>`;
   });
   html += '<div class="hint">Max. 2 Waffen am Körper: 1 in der Hand, 1 auf dem Rücken (unauffällig, gilt nicht als gezogen). Weitere Waffen in den Kofferraum (E am Auto). <b>T</b> ziehen/verstecken, <b>Linksklick</b> schießen, <b>Rechtsklick</b> zielen.</div>';
   panel.innerHTML = html;
@@ -2410,11 +2413,21 @@ function openShopMenu(s) {
     const items = [
       { ok: !WEAPONS[1].owned, label: 'Baseballschläger', price: 150, act: () => { WEAPONS[1].owned = true; notify('Baseballschläger gekauft'); } },
       { ok: true, label: 'PM-9 Munition +30', price: 80, act: () => { ammo += 30; notify('Munition gekauft'); } },
+      { ok: !WEAPONS[3].owned, label: 'Gewehr (inkl. 40 Schuss)', price: 800, act: () => { WEAPONS[3].owned = true; ammo += 40; giveWeapon('rifle'); notify('Gewehr gekauft'); } },
+      { ok: !WEAPONS[4].owned, label: 'MP5 (inkl. 60 Schuss)', price: 1100, act: () => { WEAPONS[4].owned = true; ammo += 60; giveWeapon('smg'); notify('MP5 gekauft'); } },
+      { ok: !WEAPONS[5].owned, label: 'Schrotflinte (inkl. 20 Schuss)', price: 1400, act: () => { WEAPONS[5].owned = true; ammo += 20; giveWeapon('shotgun'); notify('Schrotflinte gekauft'); } },
+      { ok: !WEAPONS[6].owned, label: 'Scharfschützengewehr (inkl. 10 Schuss)', price: 2500, act: () => { WEAPONS[6].owned = true; ammo += 10; giveWeapon('sniper'); notify('Sniper gekauft'); } },
     ];
     items.forEach((it, i) => {
       html += `<div class="item" data-i="${i}"><span>${it.label}</span><span class="price ${playerMoney < it.price ? 'no' : ''}">${it.ok ? '$' + it.price : '✓ gekauft'}</span></div>`;
     });
     panel.innerHTML = html + '<div class="hint">Mit Escape oder erneut R schließen.</div>';
+    panel.querySelectorAll('.item').forEach(el => el.addEventListener('click', () => {
+      const it = items[parseInt(el.dataset.i)];
+      if (!it.ok) return;
+      if (playerMoney < it.price) { notify('Nicht genug Geld!'); return; }
+      playerMoney -= it.price; sfxCash(); it.act(); updateHUD(); openShopMenu(s);
+    }));
   } else if (s.t === 'dealer') {
     html = '<h2>💵 Hehler – Schmuck verkaufen</h2>';
     const total = jewels * Math.floor(rr(300, 900));
@@ -2428,12 +2441,6 @@ function openShopMenu(s) {
       updateHUD();
       openShopMenu(s);
     });
-    panel.querySelectorAll('.item').forEach(el => el.addEventListener('click', () => {
-      const it = items[parseInt(el.dataset.i)];
-      if (!it.ok) return;
-      if (playerMoney < it.price) { notify('Nicht genug Geld!'); return; }
-      playerMoney -= it.price; sfxCash(); it.act(); updateHUD(); openShopMenu(s);
-    }));
   } else if (s.t === 'clothes') {
     html = '<h2>👕 Kleiderladen</h2>';
     OUTFITS.forEach((o, i) => {
