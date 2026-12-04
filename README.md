@@ -16,6 +16,9 @@ Einfach `index.html` in einem modernen Browser öffnen – alles (inkl. Three.js
 | **T** | Waffe raus holen / verstecken |
 | **M** | Karte (alle Juweliere, Banken, Tankstellen, Kleiderläden, Friseure, Waffenladen, Werkstatt, Flughafen …) |
 | **E** | Ausrauben (halten), Kamera-Videos löschen (halten), Gepäckraum am Auto, Penthouse |
+
+- **Start-Ausrüstung:** Du beginnst mit einer **PM-9** (24 Schuss) und deinen Fäusten – mehr nicht.
+- **Ausrauben:** Nähe eines Ladens zeigt **Schwierigkeit (⭐–⭐⭐⭐)** und die **ungefähre Beute**: Tankstelle/Kleiderladen/Frisör/Werkstatt = leicht, Juwelier/Waffenladen = mittel, Bank = schwer (aber am meisten Geld).
 | **R** | Laden-Menü: Waffenladen, Kleiderladen, Autowerkstatt |
 | **H** | Handy mit Bank-App & Taxi-App |
 | **Shift** | Sprinten |

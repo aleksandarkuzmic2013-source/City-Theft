@@ -154,7 +154,7 @@ let mode = 'walk';
 let playerCar = null, playerPlane = null, playerBoat = null;
 let camYaw = Math.PI, camPitch = 0.25, camDist = 7;
 let mapOpen = false, phoneOpen = false, menuOpen = false, invOpen = false;
-let selectedWeapon = 0, weaponDrawn = false, ammo = 0;
+let selectedWeapon = 0, weaponDrawn = false, ammo = 24;
 let backWeapon = null;
 let aiming = false;
 let playerShotAt = -999;
@@ -179,7 +179,7 @@ const camTarget = new THREE.Vector3();
 const WEAPONS = [
   { id: 'fists', name: 'Fäuste', dmg: 35, melee: true, range: 2.0, owned: true },
   { id: 'bat', name: 'Baseballschläger', dmg: 80, melee: true, range: 2.6, owned: false },
-  { id: 'pistol', name: 'Pistole', dmg: 100, melee: false, range: 80, owned: false },
+  { id: 'pistol', name: 'PM-9', dmg: 100, melee: false, range: 80, owned: true },
   { id: 'rifle', name: 'Gewehr', dmg: 120, melee: false, range: 120, owned: false },
 ];
 const OUTFITS = [
@@ -289,13 +289,13 @@ function box(w, h, d, color, x, y, z, parent, mat) {
   (parent || scene).add(m); return m;
 }
 const STORE_STYLE = {
-  bank:     { label: 'BANK',      bg: '#123c66', fg: '#ffd23f', cash: [2000, 4000], dur: 6 },
-  jewelry:  { label: 'JUWELIER',  bg: '#4d2a66', fg: '#ffe9a8', cash: [800, 1800], dur: 4 },
-  gas:      { label: 'TANKSTELLE',bg: '#5c1f1f', fg: '#ffffff', cash: [150, 400],  dur: 3 },
-  clothes:  { label: 'KLEIDERLADEN', bg: '#1f5c46', fg: '#ffffff', cash: [200, 500], dur: 3 },
-  barber:   { label: 'FRISÖR',    bg: '#5c4a1f', fg: '#ffffff', cash: [100, 300],  dur: 3 },
-  gun:      { label: 'WAFFENLADEN', bg: '#333a44', fg: '#ff6b6b', cash: [300, 700], dur: 4 },
-  workshop: { label: 'WERKSTATT', bg: '#444a2a', fg: '#ffffff', cash: [200, 450],  dur: 3 },
+  bank:     { label: 'BANK',      bg: '#123c66', fg: '#ffd23f', cash: [2000, 4000], dur: 6, diff: 3 },
+  jewelry:  { label: 'JUWELIER',  bg: '#4d2a66', fg: '#ffe9a8', cash: [800, 1800], dur: 4, diff: 2 },
+  gas:      { label: 'TANKSTELLE',bg: '#5c1f1f', fg: '#ffffff', cash: [150, 400],  dur: 3, diff: 1 },
+  clothes:  { label: 'KLEIDERLADEN', bg: '#1f5c46', fg: '#ffffff', cash: [200, 500], dur: 3, diff: 1 },
+  barber:   { label: 'FRISÖR',    bg: '#5c4a1f', fg: '#ffffff', cash: [100, 300],  dur: 3, diff: 1 },
+  gun:      { label: 'WAFFENLADEN', bg: '#333a44', fg: '#ff6b6b', cash: [300, 700], dur: 4, diff: 2 },
+  workshop: { label: 'WERKSTATT', bg: '#444a2a', fg: '#ffffff', cash: [200, 450],  dur: 3, diff: 1 },
 };
 const LOC = [
   { t: 'bank', name: 'Ocean Bank', i: 0, j: 1, f: 0 },
@@ -1861,8 +1861,7 @@ function openShopMenu(s) {
     html = '<h2>🔫 Waffenladen</h2>';
     const items = [
       { ok: !WEAPONS[1].owned, label: 'Baseballschläger', price: 150, act: () => { WEAPONS[1].owned = true; notify('Baseballschläger gekauft'); } },
-      { ok: !WEAPONS[2].owned, label: 'Pistole (inkl. 30 Schuss)', price: 600, act: () => { WEAPONS[2].owned = true; ammo += 30; notify('Pistole gekauft'); } },
-      { ok: WEAPONS[2].owned, label: 'Munition +30', price: 80, act: () => { ammo += 30; notify('Munition gekauft'); } },
+      { ok: true, label: 'PM-9 Munition +30', price: 80, act: () => { ammo += 30; notify('Munition gekauft'); } },
     ];
     items.forEach((it, i) => {
       html += `<div class="item" data-i="${i}"><span>${it.label}</span><span class="price ${playerMoney < it.price ? 'no' : ''}">${it.ok ? '$' + it.price : '✓ gekauft'}</span></div>`;
@@ -2082,7 +2081,7 @@ function updatePrompt() {
   el.classList.remove('hidden');
   if (it.kind === 'rob') {
     const style = STORE_STYLE[it.store.t];
-    let t = `<b>E</b> halten: ${style.label} ausrauben (ca. $${style.cash[0]}–${style.cash[1]})`;
+    let t = `<b>E</b> halten: ${style.label} ausrauben &nbsp;·&nbsp; Schwierigkeit: ${'⭐'.repeat(style.diff)} &nbsp;·&nbsp; Beute: ca. $${style.cash[0]}–${style.cash[1]}`;
     if (['gun', 'clothes', 'workshop'].includes(it.store.t)) t += ' &nbsp;·&nbsp; <b>R</b>: Menü';
     el.innerHTML = t;
   } else if (it.kind === 'cam') {
