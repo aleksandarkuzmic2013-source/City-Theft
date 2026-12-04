@@ -84,7 +84,8 @@
   <div id="introTitle">CITY&nbsp;THEFT</div>
   <div id="introSub">Willkommen in Palm City</div>
   <div id="introStory">Du bist frisch in Palm City – einer glitzernden Stadt am Meer voller Geld, Türmen und Verbrechen.
-  Raube Läden aus, stehle Autos, lösche die Kamera-Videos, bevor die Polizei Bescheid weiß – und bleib unter dem Radar.
+  Halte Kassierern die Waffe hin, schlag Juwelen-Vitrinen ein, knacke oder spreng die Tresore in Banken – und verkauf die Beute beim Dealer.
+  Lösche die Kamera-Videos, bevor die Polizei Bescheid weiß, und bleib unter dem Radar.
   Aber Vorsicht: Wenn dich jemand sieht … ruft jemand die Polizei.</div>
   <button id="startBtn">▶ SPIEL STARTEN</button>
   <div id="controls">
@@ -92,8 +93,9 @@
     <span><b>Linksklick</b> Schießen</span><span><b>Rechtsklick</b> Zielen</span>
     <span><b>Tab</b> Inventar (Waffe: Hand/Rücken)</span><span><b>T</b> Waffe raus holen / verstecken</span>
     <span><b>M</b> Karte (Juweliere, Banken, Tankstellen …)</span><span><b>H</b> Handy (Bank-App, Taxi-App)</span>
-    <span><b>E</b> Ausrauben, Videos löschen, Gepäckraum, Penthouse</span><span><b>R</b> Laden-Menü (Waffen, Klamotten, Werkstatt)</span>
-    <span><b>Shift</b> Sprinten</span><span><b>Maus</b> Umsehen</span>
+    <span><b>E</b> Tresor knacken, Videos löschen, Gepäckraum, Penthouse</span><span><b>R</b> Laden-Menü (Waffen, Klamotten, Werkstatt, Dealer)</span>
+    <span><b>J</b> Tresor sprengen</span><span><b>F</b> Vitrinen einschlagen (Juwelier)</span>
+    <span><b>Waffe auf Kassierer</b> = Kasse überfallen</span><span><b>Shift</b> Sprinten · <b>Maus</b> Umsehen</span>
   </div>
 </div>
 <div id="hud" class="hidden">
@@ -172,6 +174,7 @@ let sirenGain = null, sirenOsc = null, sirenLfo = null;
 let audioCtx = null;
 let copSpawnTimer = 0;
 let playerMoney = 250;
+let jewels = 0;
 let playerHealth = 100;
 const player = { pos: new THREE.Vector3(0, 0, 134), yaw: 0, mesh: null, parts: {} };
 const camTarget = new THREE.Vector3();
@@ -289,17 +292,19 @@ function box(w, h, d, color, x, y, z, parent, mat) {
   (parent || scene).add(m); return m;
 }
 const STORE_STYLE = {
-  bank:     { label: 'BANK',      bg: '#123c66', fg: '#ffd23f', cash: [2000, 4000], dur: 6, diff: 3 },
-  jewelry:  { label: 'JUWELIER',  bg: '#4d2a66', fg: '#ffe9a8', cash: [800, 1800], dur: 4, diff: 2 },
-  gas:      { label: 'TANKSTELLE',bg: '#5c1f1f', fg: '#ffffff', cash: [150, 400],  dur: 3, diff: 1 },
-  clothes:  { label: 'KLEIDERLADEN', bg: '#1f5c46', fg: '#ffffff', cash: [200, 500], dur: 3, diff: 1 },
-  barber:   { label: 'FRISÖR',    bg: '#5c4a1f', fg: '#ffffff', cash: [100, 300],  dur: 3, diff: 1 },
-  gun:      { label: 'WAFFENLADEN', bg: '#333a44', fg: '#ff6b6b', cash: [300, 700], dur: 4, diff: 2 },
-  workshop: { label: 'WERKSTATT', bg: '#444a2a', fg: '#ffffff', cash: [200, 450],  dur: 3, diff: 1 },
+  bank:     { label: 'BANK',      bg: '#123c66', fg: '#ffd23f', reg: [800, 1500] },
+  jewelry:  { label: 'JUWELIER',  bg: '#4d2a66', fg: '#ffe9a8', reg: [500, 900] },
+  gas:      { label: 'TANKSTELLE',bg: '#5c1f1f', fg: '#ffffff', reg: [500, 800] },
+  clothes:  { label: 'KLEIDERLADEN', bg: '#1f5c46', fg: '#ffffff', reg: [500, 800] },
+  barber:   { label: 'FRISÖR',    bg: '#5c4a1f', fg: '#ffffff', reg: [400, 700] },
+  gun:      { label: 'WAFFENLADEN', bg: '#333a44', fg: '#ff6b6b' },
+  workshop: { label: 'WERKSTATT', bg: '#444a2a', fg: '#ffffff' },
+  restaurant: { label: 'RESTAURANT', bg: '#8a3d2d', fg: '#ffe0b0', reg: [500, 800] },
+  dealer:   { label: 'DEALER',    bg: '#1d5c33', fg: '#b6ffb0' },
 };
 const LOC = [
-  { t: 'bank', name: 'Ocean Bank', i: 0, j: 1, f: 0 },
-  { t: 'bank', name: 'Downtown Bank', i: -2, j: -1, f: 1 },
+  { t: 'bank', name: 'Ocean Bank', i: 0, j: 1, f: 0, vault: [50000, 100000] },
+  { t: 'bank', name: 'Downtown Bank', i: -2, j: -1, f: 1, vault: [15000, 20000] },
   { t: 'jewelry', name: 'Gold Juweliere', i: 1, j: 0, f: 2 },
   { t: 'jewelry', name: 'Luxus Juwelier', i: -3, j: 2, f: 0 },
   { t: 'gas', name: 'Tankstelle Nord', i: 2, j: -1, f: 1 },
@@ -310,6 +315,9 @@ const LOC = [
   { t: 'barber', name: 'Frisör Deluxe', i: -3, j: 0, f: 2 },
   { t: 'gun', name: 'Waffenladen', i: 1, j: -1, f: 2 },
   { t: 'workshop', name: 'Auto Werkstatt', i: -2, j: 1, f: 0 },
+  { t: 'restaurant', name: 'Beach Diner', i: 0, j: 0, f: 3 },
+  { t: 'restaurant', name: 'Sunset Grill', i: 2, j: 0, f: 1 },
+  { t: 'dealer', name: 'Hehler Tony', i: 1, j: 1, f: 0 },
 ];
 function buildCity() {
   const groundMat = new THREE.MeshLambertMaterial({ color: 0xe8d5a3 });
@@ -421,6 +429,7 @@ function wallWithGap(g, cx, cz, f, along, gapW) {
 }
 function buildStore(l) {
   const style = STORE_STYLE[l.t];
+  const casesLocal = [];
   const bx = l.i * 60, bz = l.j * 60;
   const cx = bx + DIRS[l.f][0] * 12, cz = bz + DIRS[l.f][1] * 12;
   const g = new THREE.Group(); scene.add(g);
@@ -457,6 +466,7 @@ function buildStore(l) {
         const disp = box(2.6, 1.0, 1.2, 0x9fd8e8, cx + dp[0], 0.7, cz + dp[1], g,
           new THREE.MeshLambertMaterial({ color: 0x9fd8e8, transparent: true, opacity: 0.55 }));
         addCollider(cx + dp[0] - 1.3, cz + dp[1] - 0.7, cx + dp[0] + 1.3, cz + dp[1] + 0.7);
+        casesLocal.push({ x: cx + dp[0], z: cz + dp[1], mesh: disp, hp: 2, broken: false });
       }
     }
     if (l.t === 'clothes') {
@@ -537,6 +547,15 @@ function buildStore(l) {
     sign.rotation.y = Math.atan2(-DIRS[l.f][0], -DIRS[l.f][1]) + Math.PI;
     g.add(sign);
   }
+  let safeX = null, safeZ = null, safeDur = 6;
+  if (l.t === 'bank' || l.t === 'jewelry') {
+    const sp2 = localPos(l.f, -6, -4.2);
+    safeX = cx + sp2[0]; safeZ = cz + sp2[1];
+    box(1.6, 1.5, 1.2, 0x4a4f58, safeX, 0.75, safeZ, g);
+    box(0.2, 1.1, 0.9, 0x2b2f36, safeX + DIRS[l.f][0] * 0.75, 0.75, safeZ + DIRS[l.f][1] * 0.75, g);
+    addCollider(safeX - 0.9, safeZ - 0.7, safeX + 0.9, safeZ + 0.7);
+    safeDur = l.t === 'bank' ? (l.vault[0] > 30000 ? 14 : 9) : 6;
+  }
   let camX = 0, camZ = 0, camDir = 0;
   if (l.t !== 'workshop') {
     const cp = l.t === 'gas' ? localPos(l.f, 7, -3.8) : localPos(l.f, 6, -4.6);
@@ -561,12 +580,14 @@ function buildStore(l) {
       ...l, cx, cz, camX, camZ, camMesh: cam, camLed: led,
       robX: cx + robP[0], robZ: cz + robP[1],
       footage: false, reported: false, camTimer: 0, robbedCount: 0, cooldown: 0,
+      cases: casesLocal, safeX, safeZ, safeOpen: false, safeDur, aimT: 0, cashierNpc: null,
       doorX: cx + DIRS[l.f][0] * 8, doorZ: cz + DIRS[l.f][1] * 8,
     });
   } else {
     stores.push({
       ...l, cx, cz, camX: null, camZ: null, camMesh: null, camLed: null,
       footage: false, reported: false, camTimer: 0, robbedCount: 0, cooldown: 0,
+      cases: casesLocal, safeX, safeZ, safeOpen: false, safeDur, aimT: 0, cashierNpc: null,
       robX: cx, robZ: cz, doorX: cx + DIRS[l.f][0] * 8, doorZ: cz + DIRS[l.f][1] * 8,
     });
   }
@@ -574,6 +595,7 @@ function buildStore(l) {
     : l.t === 'workshop' ? [cx, cz] : [cx + localPos(l.f, 0, -2.5)[0], cz + localPos(l.f, 0, -2.5)[1]];
   const cashier = makeNPC(cashierPos[0], cashierPos[1], true);
   cashier.store = stores[stores.length - 1];
+  stores[stores.length - 1].cashierNpc = cashier;
   cashier.homeX = cashierPos[0];
   cashier.homeZ = cashierPos[1];
 }
@@ -816,7 +838,7 @@ function updateWantedUI() {
   document.getElementById('redRow').innerHTML = red;
 }
 function updateHUD() {
-  document.getElementById('money').textContent = '$' + Math.floor(playerMoney);
+  document.getElementById('money').textContent = '$' + Math.floor(playerMoney) + (jewels > 0 ? ' · 💎' + jewels : '');
   document.getElementById('healthFill').style.width = clamp(playerHealth, 0, 100) + '%';
   const w = WEAPONS[selectedWeapon];
   let info = w.name + (w.id === 'pistol' || w.id === 'rifle' ? ` (Munition: ${ammo})` : '');
@@ -1353,8 +1375,15 @@ function nearestInteraction() {
   if (mode !== 'walk') return null;
   let best = null, bd = 1e9;
   for (const s of stores) {
-    const dRob = Math.hypot(player.pos.x - s.robX, player.pos.z - s.robZ);
-    if (dRob < 3.2 && dRob < bd && s.cooldown <= 0) { best = { kind: 'rob', store: s }; bd = dRob; }
+    if (s.safeX !== null && !s.safeOpen) {
+      const dSafe = Math.hypot(player.pos.x - s.safeX, player.pos.z - s.safeZ);
+      if (dSafe < 2.8 && dSafe < bd) { best = { kind: 'safe', store: s }; bd = dSafe; }
+    }
+    for (const cse of s.cases) {
+      if (cse.broken) continue;
+      const dC = Math.hypot(player.pos.x - cse.x, player.pos.z - cse.z);
+      if (dC < 2.4 && dC < bd) { best = { kind: 'case', store: s, cs: cse }; bd = dC; }
+    }
     if (s.camX !== null) {
       const dCam = Math.hypot(player.pos.x - s.camX, player.pos.z - s.camZ);
       if (dCam < 3.4 && dCam < bd && s.footage && !s.reported) { best = { kind: 'cam', store: s }; bd = dCam; }
@@ -1379,45 +1408,107 @@ function nearestInteraction() {
   }
   return best;
 }
-function startRobbery(s) {
-  robbery = { store: s, t: 0, dur: STORE_STYLE[s.t].dur };
+function startSafeCrack(s) {
+  if (s.safeOpen) return;
+  robbery = { kind: 'safe', store: s, t: 0, dur: s.safeDur };
   document.getElementById('robWrap').classList.remove('hidden');
-  document.getElementById('robLabel').textContent = STORE_STYLE[s.t].label + ' ausrauben …';
+  document.getElementById('robLabel').textContent = '🔓 Tresor knacken …';
   beep(300, 0.15, 'square', 0.06);
+}
+function blowSafe(s) {
+  if (s.safeOpen) return;
+  s.safeOpen = true;
+  notify('💥 BUMM! Tresor gesprengt!');
+  openSafeLoot(s, true);
+}
+function openSafe(s) {
+  s.safeOpen = true;
+  notify('🔓 Tresor geknackt!');
+  openSafeLoot(s, false);
+}
+function openSafeLoot(s, blown) {
+  cancelRobbery();
+  sfxCash();
+  if (s.t === 'bank') {
+    const cash = Math.floor(rr(s.vault[0], s.vault[1]));
+    playerMoney += cash;
+    notify(`$${cash} aus dem Tresor!`);
+  } else {
+    const n = Math.floor(rr(6, 10));
+    jewels += n;
+    notify(`+${n} Schmuckstücke – verkauf sie beim Dealer!`);
+  }
+  if (s.camMesh) {
+    s.footage = true;
+    s.reported = false;
+    s.camTimer = 25;
+  }
+  commitCrime(blown ? 2 : 1, blown ? 'explosion' : 'robbery');
+  if (blown) scare(45);
+  updateHUD();
+}
+function smashCase(s, cse) {
+  cse.hp--;
+  punchCd = 0.35; punching = 0.3; sfxPunch();
+  if (cse.hp <= 0) {
+    cse.broken = true;
+    cse.mesh.material.opacity = 0.06;
+    const n = Math.floor(rr(2, 4));
+    jewels += n;
+    notify(`Vitrine zerbrochen! +${n} Schmuckstücke (insg. ${jewels})`);
+    commitCrime(1, 'robbery');
+    scare(25);
+    if (s.cashierNpc && s.cashierNpc.reportTimer < 0) s.cashierNpc.reportTimer = rr(2, 4);
+    updateHUD();
+  } else notify('Noch einmal schlagen!');
+}
+function updateRegisterAim(dt) {
+  const w = WEAPONS[selectedWeapon];
+  if (mode !== 'walk' || !weaponDrawn || w.melee) return;
+  const fwd = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+  for (const s of stores) {
+    if (!s.reg || s.cooldown > 0) continue;
+    const c = s.cashierNpc;
+    if (!c || c.dead) continue;
+    const rel = c.group.position.clone().sub(player.pos); rel.y = 0;
+    const d = rel.length();
+    if (d > 9 || rel.normalize().dot(fwd) < 0.85) { s.aimT = Math.max(0, s.aimT - dt * 2); continue; }
+    c.scared = Math.max(c.scared, 2);
+    s.aimT += dt;
+    if (s.aimT > 1.6) {
+      s.aimT = 0;
+      const cash = Math.floor(rr(s.reg[0], s.reg[1]));
+      playerMoney += cash;
+      s.cooldown = 90;
+      sfxCash();
+      notify(`Kasse überfallen: +$${cash}`);
+      commitCrime(1, 'robbery');
+      if (c.reportTimer < 0) c.reportTimer = rr(2.5, 5);
+      if (s.camMesh) {
+        s.footage = true;
+        s.reported = false;
+        s.camTimer = 25;
+      }
+      updateHUD();
+    }
+  }
 }
 function cancelRobbery() {
   robbery = null;
   document.getElementById('robWrap').classList.add('hidden');
   document.getElementById('robFill').style.width = '0%';
 }
-function finishRobbery(s) {
-  const style = STORE_STYLE[s.t];
-  const cash = Math.floor(rr(style.cash[0], style.cash[1]));
-  playerMoney += cash;
-  sfxCash();
-  s.cooldown = 90;
-  s.robbedCount++;
-  notify(`$${cash} erbeutet!`);
-  document.getElementById('missionTip').classList.add('hidden');
-  if (s.camMesh) {
-    s.footage = true;
-    s.reported = false;
-    s.camTimer = 25;
-  }
-  commitCrime(1, 'robbery');
-  updateHUD();
-}
 function updateRobbery(dt) {
   if (!robbery || robbery.kind === 'cam') return;
   const s = robbery.store;
-  if (!keys['e'] || Math.hypot(player.pos.x - s.robX, player.pos.z - s.robZ) > 4) { cancelRobbery(); return; }
+  if (!keys['e'] || Math.hypot(player.pos.x - s.safeX, player.pos.z - s.safeZ) > 3) { cancelRobbery(); return; }
   robbery.t += dt;
   document.getElementById('robFill').style.width = Math.min(100, robbery.t / robbery.dur * 100) + '%';
   if (Math.floor(robbery.t * 3) !== Math.floor((robbery.t - dt) * 3)) beep(500, 0.06, 'square', 0.05);
   if (robbery.t >= robbery.dur) {
     const s2 = robbery.store;
     cancelRobbery();
-    finishRobbery(s2);
+    openSafe(s2);
   }
 }
 
@@ -1566,15 +1657,19 @@ function onKeyDown(e) {
   if (k === 't') { toggleWeapon(); return; }
   if (k === 'e') {
     const it = nearestInteraction();
-    if (it && it.kind === 'rob') startRobbery(it.store);
+    if (it && it.kind === 'safe') startSafeCrack(it.store);
     else if (it && it.kind === 'cam') startCamDelete(it.store);
     else if (it && it.kind === 'trunk') openTrunkMenu(it.car);
     else if (it && it.kind === 'home') openHomeMenu();
   }
   if (k === 'r') {
     for (const s of stores) {
-      if (['gun', 'clothes', 'workshop'].includes(s.t) && Math.hypot(player.pos.x - s.robX, player.pos.z - s.robZ) < 4.5) { openShopMenu(s); break; }
+      if (['gun', 'clothes', 'workshop', 'dealer'].includes(s.t) && Math.hypot(player.pos.x - s.robX, player.pos.z - s.robZ) < 4.5) { openShopMenu(s); break; }
     }
+  }
+  if (k === 'j') {
+    const it = nearestInteraction();
+    if (it && it.kind === 'safe') blowSafe(it.store);
   }
   if (k === 'f') {
     if (mode !== 'walk') { exitVehicle(); return; }
@@ -1583,6 +1678,8 @@ function onKeyDown(e) {
       for (const n of npcs) { if (!n.dead && n.group.position.distanceTo(player.pos) < w.range) { playerAttack(); return; } }
       for (const c of cops) { if (c.group.position.distanceTo(player.pos) < w.range) { playerAttack(); return; } }
     }
+    const itF = nearestInteraction();
+    if (itF && itF.kind === 'case') { smashCase(itF.store, itF.cs); return; }
     const v = nearestVehicleEnter();
     if (v) enterVehicle(v);
   }
@@ -1867,6 +1964,19 @@ function openShopMenu(s) {
       html += `<div class="item" data-i="${i}"><span>${it.label}</span><span class="price ${playerMoney < it.price ? 'no' : ''}">${it.ok ? '$' + it.price : '✓ gekauft'}</span></div>`;
     });
     panel.innerHTML = html + '<div class="hint">Mit Escape oder erneut R schließen.</div>';
+  } else if (s.t === 'dealer') {
+    html = '<h2>💵 Hehler – Schmuck verkaufen</h2>';
+    const total = jewels * Math.floor(rr(300, 900));
+    html += `<div class="item" data-j="1"><span>💎 Schmuck verkaufen (${jewels} Stück)</span><span class="price ${jewels === 0 ? 'no' : ''}">${jewels > 0 ? '$' + total : 'nichts da'}</span></div>`;
+    panel.innerHTML = html + '<div class="hint">Schmuck bekommst du aus Vitrinen (F) und Tresoren im Juwelier.</div>';
+    panel.querySelector('[data-j]').addEventListener('click', () => {
+      if (jewels === 0) { notify('Du hast keinen Schmuck!'); return; }
+      playerMoney += total; sfxCash();
+      notify(`Schmuck verkauft: +$${total}`);
+      jewels = 0;
+      updateHUD();
+      openShopMenu(s);
+    });
     panel.querySelectorAll('.item').forEach(el => el.addEventListener('click', () => {
       const it = items[parseInt(el.dataset.i)];
       if (!it.ok) return;
@@ -2003,7 +2113,7 @@ function drawMap() {
   g.fillRect(mx(AIRPORT.x1), my(AIRPORT.z1), (AIRPORT.x2 - AIRPORT.x1) * S, (AIRPORT.z2 - AIRPORT.z1) * S);
   g.fillStyle = '#22252a';
   g.fillRect(mx(-20), my(-196), 220 * S, 26 * S);
-  const ICONS = { bank: ['#ffd23f', 'B'], jewelry: ['#c46aeb', 'J'], gas: ['#ff5544', 'T'], clothes: ['#4fd08a', 'K'], barber: ['#d8a05a', 'F'], gun: ['#aab4c0', 'W'], workshop: ['#8ab4d8', 'WS'] };
+  const ICONS = { bank: ['#ffd23f', 'B'], jewelry: ['#c46aeb', 'J'], gas: ['#ff5544', 'T'], clothes: ['#4fd08a', 'K'], barber: ['#d8a05a', 'F'], gun: ['#aab4c0', 'W'], workshop: ['#8ab4d8', 'WS'], restaurant: ['#ff9a4d', 'R'], dealer: ['#2fbf71', 'D'] };
   g.font = 'bold 13px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const s of stores) {
     const [col, letter] = ICONS[s.t];
@@ -2032,7 +2142,7 @@ function drawMap() {
   g.restore();
   g.fillStyle = '#fff'; g.font = 'bold 15px Arial'; g.textAlign = 'left';
   g.fillText('B Bank · J Juwelier · T Tankstelle · K Kleiderladen · F Frisör', 16, 806);
-  g.fillText('W Waffenladen · WS Werkstatt · P Polizei · + Krankenhaus', 16, 826);
+  g.fillText('W Waffenladen · WS Werkstatt · R Restaurant · D Dealer (💎 verkaufen) · P Polizei · + Krankenhaus', 16, 826);
 }
 function wasted() {
   if (wastedTimer > 0) return;
@@ -2066,6 +2176,7 @@ function respawn(busted) {
   stunned = 0; aiming = false;
   const fee = Math.floor(playerMoney * (busted ? 0.15 : 0.2));
   playerMoney -= fee;
+  if (busted && jewels > 0) { jewels = 0; notify('Die Polizei hat deinen Schmuck beschlagnahmt!'); }
   notify(busted ? `Busted! Kaution: -$${fee}` : `Im Penthouse aufgewacht – Arztbesuch: -$${fee}`);
   updateHUD();
   document.getElementById('wasted').classList.add('hidden');
@@ -2079,11 +2190,11 @@ function updatePrompt() {
   const it = nearestInteraction();
   if (!it) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
-  if (it.kind === 'rob') {
-    const style = STORE_STYLE[it.store.t];
-    let t = `<b>E</b> halten: ${style.label} ausrauben &nbsp;·&nbsp; Schwierigkeit: ${'⭐'.repeat(style.diff)} &nbsp;·&nbsp; Beute: ca. $${style.cash[0]}–${style.cash[1]}`;
-    if (['gun', 'clothes', 'workshop'].includes(it.store.t)) t += ' &nbsp;·&nbsp; <b>R</b>: Menü';
-    el.innerHTML = t;
+  if (it.kind === 'safe') {
+    const loot = it.store.t === 'bank' ? `ca. $${it.store.vault[0]}–${it.store.vault[1]}` : 'Schmuck (Dealer verkauft)';
+    el.innerHTML = `<b>E</b> halten: Tresor knacken (${loot}) &nbsp;·&nbsp; <b>J</b>: sprengen`;
+  } else if (it.kind === 'case') {
+    el.innerHTML = '<b>F</b>: Vitrine einschlagen 💎 (1–2× schlagen)';
   } else if (it.kind === 'cam') {
     el.innerHTML = '<b>E</b> halten: 📷 Kamera-Videos löschen';
   } else if (it.kind === 'shop') {
@@ -2109,6 +2220,7 @@ function animate() {
       else if (mode === 'plane') updatePlane(dt);
       else if (mode === 'boat') updateBoat(dt);
       updateRobbery(dt);
+      updateRegisterAim(dt);
       if (robbery && robbery.kind === 'cam') {
         const s = robbery.store;
         if (!keys['e'] || Math.hypot(player.pos.x - s.camX, player.pos.z - s.camZ) > 4) {

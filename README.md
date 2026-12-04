@@ -32,7 +32,13 @@ Einfach `index.html` in einem modernen Browser öffnen – alles (inkl. Three.js
   - 👕 **Outfit-Stern** – Zeugen kennen dein Aussehen → Kleidung wechseln
   - 🚗 **Auto-Stern** – dein Fahrzeug ist bekannt → lackieren oder verkaufen (Werkstatt)
 - **Kamera-Videos:** Nach jedem Überfall läuft ein Timer. Erreiche die Kamera im Laden und drücke **E**, um die Videos zu löschen – sonst wird dein Aussehen hochgeladen und die Polizei kommt.
-- **Überfälle:** Banken & Juweliere zahlen am meisten, Tankstellen/Kleiderläden/Frisöre weniger. Der Cashier kann Zeuge werden …
+- **Überfälle (realistisch):**
+  - **Kasse überfallen:** Zieh die Waffe (**T**) und halte sie auf den **Kassierer** – nach kurzem gibt er das Kassengeld raus ($400–1500, je nach Laden).
+  - **Restaurant:** Neue Läden (🍪 R auf der Karte) mit Kasse ($500–800).
+  - **Juwelier:** Schlag die **Vitrinen mit F** auf (1–2× schlagen) → 💎 Schmuck. Hinten steht ein **Tresor**: **E** halten = knacken, **J** = sprengen (laut!). Schmuck ist Geld wert, aber du musst ihn erst **beim Dealer verkaufen**.
+  - **Bank:** Hinten liegt der **Tresor** – **E** halten = knacken (dauert) oder **J** = sprengen (Alarm-Gefahr). Ocean Bank: **$50.000–100.000**, Downtown Bank: **$15.000–20.000**.
+  - **Waffenladen & Werkstatt:** Nicht ausraubbar – nur zum Kaufen.
+- **💵 Dealer (D auf der Karte):** Verkauft deinen 💎 Schmuck – pro Stück $300–900. Bei Busted wird der Schmuck beschlagnahmt!
 - **Polizei (Eskalation):** Sie verfolgt dich zuerst – geschossen wird erst, wenn du selbst zielt oder schießt. Ansonsten wird **getasert** (du bist kurz gelähmt und wirst verhaftet). Busted bei Berührung mit 1 Stern. Wasted → Penthouse, Busted → Polizeiwache (je mit Geldverlust).
 - **Waffen-Regeln:** Max. **2 Waffen am Körper** – eine in der Hand, eine unauffällig **auf dem Rücken** (gilt nicht als gezogen). Alles andere gehört in den **Kofferraum**.
 - **Gepäckraum (E am Auto, max. 6 Plätze):** Waffen und Klamotten einlagern. **Outfit-Wechsel = Tarnung:** Die Polizei kennt nur das Outfit, das du beim Verbrechen getragen hast – wechsle die Klamotten und du bist anonym (roter Outfit-/Kamera-Stern weg).
