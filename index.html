@@ -204,6 +204,13 @@ const DIRS = [[0, 1], [0, -1], [1, 0], [-1, 0]];
 const CITY_MINX = -210, CITY_MAXX = 210, CITY_MINZ = -210, CITY_MAXZ = 150;
 const AIRPORT = { x1: -30, x2: 202, z1: -212, z2: -152 };
 const WATER_Z = 182;
+const ISLAND = { cx: 0, cz: -23, hw: 260, hd: 215, r: 120 };
+function islandContains(x, z, m = 0) {
+  const dx = Math.max(Math.abs(x - ISLAND.cx) - (ISLAND.hw - ISLAND.r), 0);
+  const dz = Math.max(Math.abs(z - ISLAND.cz) - (ISLAND.hd - ISLAND.r), 0);
+  const rr = ISLAND.r + m;
+  return dx * dx + dz * dz <= rr * rr;
+}
 const PENT = { i: 0, j: 2 };
 const PENTHOUSE = { x: 0, z: 134 };
 const homeLocker = [];
@@ -361,7 +368,7 @@ function makePalm(x, z) {
 }
 function makePalms() {
   for (let n = 0; n < 26; n++) {
-    const x = rr(-240, 240), z = CITY_MAXZ + rr(7, 20);
+    const x = rr(-200, 200), z = CITY_MAXZ + rr(7, 20);
     if (collides(x, z, 1)) continue;
     makePalm(x, z);
   }
@@ -499,7 +506,7 @@ function makeStreetProps() {
 function makeBeachLife() {
   const cols = [0xff5544, 0x4f8fc9, 0xffd23f, 0xc94f6d, 0x53c98f];
   for (let n = 0; n < 12; n++) {
-    const x = rr(-230, 230), z = CITY_MAXZ + rr(8, 18);
+    const x = rr(-200, 200), z = CITY_MAXZ + rr(8, 18);
     if (Math.abs(x + 50) < 9) continue;
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6), new THREE.MeshLambertMaterial({ color: 0xdddddd }));
     pole.position.set(x, 1.2, z); scene.add(pole);
@@ -517,22 +524,31 @@ function makeMarina() {
     cab.position.set(0, 1.2, 1); g.add(cab);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 6, 6), new THREE.MeshLambertMaterial({ color: 0xaaaaaa }));
     mast.position.set(0, 3.5, -2); g.add(mast);
-    g.position.set(-40 + n * 10, 0.15, CITY_MAXZ + 34 + rr(0, 6));
+    g.position.set(-40 + n * 10, 0.15, CITY_MAXZ + 50 + rr(0, 8));
     g.rotation.y = rr(-0.2, 0.2);
     scene.add(g);
   }
 }
 function buildCity() {
   const groundMat = new THREE.MeshLambertMaterial({ color: 0xe8d5a3 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), groundMat);
-  ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.05, 0); ground.receiveShadow = true;
+  const sh = new THREE.Shape();
+  const ihw = ISLAND.hw, ihd = ISLAND.hd, irad = ISLAND.r;
+  sh.moveTo(-ihw + irad, -ihd);
+  sh.lineTo(ihw - irad, -ihd);
+  sh.absarc(ihw - irad, -ihd + irad, irad, -Math.PI / 2, 0, false);
+  sh.lineTo(ihw, ihd - irad);
+  sh.absarc(ihw - irad, ihd - irad, irad, 0, Math.PI / 2, false);
+  sh.lineTo(-ihw + irad, ihd);
+  sh.absarc(-ihw + irad, ihd - irad, irad, Math.PI / 2, Math.PI, false);
+  sh.lineTo(-ihw, -ihd + irad);
+  sh.absarc(-ihw + irad, -ihd + irad, irad, Math.PI, Math.PI * 1.5, false);
+  const ground = new THREE.Mesh(new THREE.ShapeGeometry(sh, 24), groundMat);
+  ground.rotation.x = -Math.PI / 2; ground.position.set(ISLAND.cx, -0.05, ISLAND.cz); ground.receiveShadow = true;
   scene.add(ground);
   const asphalt = new THREE.Mesh(new THREE.PlaneGeometry(CITY_MAXX - CITY_MINX + 40, CITY_MAXZ - CITY_MINZ + 40),
     new THREE.MeshLambertMaterial({ color: 0x2e3138 }));
   asphalt.rotation.x = -Math.PI / 2; asphalt.position.set((CITY_MINX + CITY_MAXX) / 2, -0.02, (CITY_MINZ + CITY_MAXZ) / 2);
   asphalt.receiveShadow = true; scene.add(asphalt);
-  const beach = new THREE.Mesh(new THREE.PlaneGeometry(520, 60), new THREE.MeshLambertMaterial({ color: 0xf0e0ac }));
-  beach.rotation.x = -Math.PI / 2; beach.position.set(0, -0.01, CITY_MAXZ + 26); beach.receiveShadow = true; scene.add(beach);
   const roadTex = makeRoadTexture();
   for (let i = -4; i <= 3; i++) {
     const t = roadTex.clone(); t.needsUpdate = true; t.repeat.set(1, 7);
@@ -709,9 +725,9 @@ function buildAirport() {
   planeObj.group.rotation.y = Math.PI / 2;
 }
 function buildDock() {
-  const dock = box(10, 0.5, 26, 0x8a6b4a, -50, 0.25, CITY_MAXZ + 22);
+  const dock = box(10, 0.5, 26, 0x8a6b4a, -50, 0.25, CITY_MAXZ + 46);
   playerBoat = makeBoat();
-  playerBoat.group.position.set(-50, 0, CITY_MAXZ + 34);
+  playerBoat.group.position.set(-50, 0, CITY_MAXZ + 56);
 }
 function buildPenthouse() {
   const bx = PENT.i * 60, bz = PENT.j * 60;
@@ -1262,6 +1278,7 @@ function damageNPC(n, dmg, byPlayer) {
 }
 function damageCop(c, dmg) {
   c.health -= dmg;
+  playerShotAt = clock.elapsedTime;
   if (c.health <= 0) {
     scene.remove(c.group);
     cops.splice(cops.indexOf(c), 1);
@@ -1351,9 +1368,9 @@ function exitVehicle() {
     player.pos.set(playerPlane.group.position.x + 3, 0, playerPlane.group.position.z + 3);
     playerPlane = null;
   } else if (mode === 'boat') {
-    if (playerBoat.group.position.z < WATER_Z + 1) { notify('Spring nicht ins tiefe Wasser – docke zuerst an.'); return; }
+    if (!islandContains(playerBoat.group.position.x, playerBoat.group.position.z, 24)) { notify('Zu weit draußen – fahr zuerst näher ans Ufer!'); return; }
     playerBoat.speed = 0;
-    player.pos.set(playerBoat.group.position.x, 0, WATER_Z - 2);
+    player.pos.set(playerBoat.group.position.x, 0, playerBoat.group.position.z);
     playerBoat = null;
   }
   mode = 'walk';
@@ -1381,17 +1398,16 @@ function updateWalk(dt) {
   if (moving) {
     mv.normalize();
     player.yaw = Math.atan2(mv.x, mv.z);
-    const inWater = player.pos.z > WATER_Z;
+    const inWater = !islandContains(player.pos.x, player.pos.z);
     const spd = (inWater ? 2.2 : 4.2) * sprint;
     const nx = player.pos.x + mv.x * spd * dt;
     const nz = player.pos.z + mv.z * spd * dt;
     if (!collides(nx, player.pos.z, 0.5, player.pos.y)) player.pos.x = nx;
     if (!collides(player.pos.x, nz, 0.5, player.pos.y)) player.pos.z = nz;
-    player.pos.z = Math.min(player.pos.z, WATER_Z + 7);
-    player.pos.x = clamp(player.pos.x, -240, 260);
-    player.pos.z = clamp(player.pos.z, -240, 260);
+    player.pos.x = clamp(player.pos.x, -600, 600);
+    player.pos.z = clamp(player.pos.z, -600, 600);
   }
-  const gh = player.pos.z > WATER_Z ? -0.55 : groundHeightAt(player.pos.x, player.pos.z);
+  const gh = islandContains(player.pos.x, player.pos.z) ? groundHeightAt(player.pos.x, player.pos.z) : -0.55;
   player.pos.y += (gh - player.pos.y) * Math.min(1, dt * (gh > player.pos.y ? 14 : 9));
   player.mesh.position.copy(player.pos);
   player.mesh.rotation.y = player.yaw;
@@ -1434,11 +1450,11 @@ function updateCar(dt) {
   const dx = Math.sin(car.yaw) * car.speed * dt;
   const dz = Math.cos(car.yaw) * car.speed * dt;
   const nx = car.group.position.x + dx, nz = car.group.position.z + dz;
-  if (nz > WATER_Z - 2) { car.speed *= -0.3; }
+  if (!islandContains(nx, nz, -2)) { car.speed *= -0.3; }
   else if (collides(nx, nz, 1.6)) { car.speed *= -0.3; }
   else { car.group.position.x = nx; car.group.position.z = nz; }
-  car.group.position.x = clamp(car.group.position.x, -240, 260);
-  car.group.position.z = clamp(car.group.position.z, -230, WATER_Z - 2);
+  car.group.position.x = clamp(car.group.position.x, -240, 240);
+  car.group.position.z = clamp(car.group.position.z, -230, 185);
   car.group.rotation.y = car.yaw;
   player.pos.set(car.group.position.x, 0, car.group.position.z);
   for (const n of npcs) {
@@ -1496,8 +1512,8 @@ function updateBoat(dt) {
   }
   const nx = b.group.position.x + Math.sin(b.yaw) * b.speed * dt;
   const nz = b.group.position.z + Math.cos(b.yaw) * b.speed * dt;
-  if (nz < WATER_Z + 1.5) { b.speed = 0; }
-  else { b.group.position.x = clamp(nx, -400, 400); b.group.position.z = Math.min(nz, 500); }
+  if (islandContains(nx, nz, -4)) { b.speed = 0; }
+  else { b.group.position.x = clamp(nx, -600, 600); b.group.position.z = clamp(nz, -600, 600); }
   b.group.rotation.y = b.yaw;
   b.group.position.y = Math.sin(clock.elapsedTime * 2) * 0.12;
   player.pos.set(b.group.position.x, 0, b.group.position.z);
@@ -1545,7 +1561,7 @@ function updateTrafficCar(c, dt) {
     if (c.axis === 'x') pos.x += c.dirSign * speed * dt;
     else pos.z += c.dirSign * speed * dt;
   }
-  if (pos.x > 230 || pos.x < -230 || pos.z > 160 || pos.z < -230) {
+  if (pos.x > 212 || pos.x < -212 || pos.z > 152 || pos.z < -210) {
     if (c.axis === 'x') { c.dirSign *= -1; c.group.rotation.y = c.dirSign > 0 ? Math.PI / 2 : -Math.PI / 2; }
     else { c.dirSign *= -1; c.group.rotation.y = c.dirSign > 0 ? 0 : Math.PI; }
   }
@@ -1639,7 +1655,8 @@ function updateCop(c, dt) {
     const f = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
     aimAtCop = to.dot(f) > 0.8;
   }
-  const hostile = gunDrawn && (aimAtCop || clock.elapsedTime - playerShotAt < 6);
+  const stars = getStars();
+  const hostile = (gunDrawn && (aimAtCop || clock.elapsedTime - playerShotAt < 6 || stars >= 2)) || (stars >= 3 && dist < 30);
   if (dist > (hostile ? 9 : 2.4)) {
     const sp = 4.6;
     const nx = g.position.x + dx / dist * sp * dt;
@@ -1668,7 +1685,7 @@ function updateCop(c, dt) {
       sfxShot();
       makeTracer(g.position.clone().setY(1.4), player.pos.clone().setY(1.2));
       if (rand() < 0.6) {
-        playerHealth -= 8;
+        playerHealth -= 12;
         updateHUD();
         if (playerHealth <= 0) wasted();
       }
@@ -1697,7 +1714,7 @@ function updateCopCar(c, dt) {
   c.speed += (targetSpeed - c.speed) * dt * 2;
   const nx = g.position.x + Math.sin(c.yaw) * c.speed * dt;
   const nz = g.position.z + Math.cos(c.yaw) * c.speed * dt;
-  if (!collides(nx, nz, 1.6)) { g.position.x = nx; g.position.z = nz; }
+  if (!collides(nx, nz, 1.6) && islandContains(nx, nz, -2)) { g.position.x = nx; g.position.z = nz; }
   else { c.speed *= -0.2; c.yaw += 1.5 * dt; }
   g.rotation.y = c.yaw;
   if (dist < 13) {
@@ -2027,9 +2044,9 @@ function init() {
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(4200, 2400, 110, 70), waterMat);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(4600, 4600, 120, 120), waterMat);
   water.rotation.x = -Math.PI / 2;
-  water.position.set(0, 0, WATER_Z + 1200);
+  water.position.set(0, -0.08, 0);
   scene.add(water);
   scene.userData.waterMat = waterMat;
   buildCity();
@@ -2218,11 +2235,19 @@ function showInventory() {
     if (!inHand && !onBack) return;
     html += `<div class="item ${inHand ? 'sel' : ''}" data-w="${w.id}"><span>${w.id === 'bat' ? '🏏' : '🔫'} ${w.name}${!w.melee ? ` (${ammo} Schuss)` : ''}${onBack ? ' – auf dem Rücken' : ' – in Hand'}</span><span class="price">${inHand ? (weaponDrawn ? 'gezogen' : 'bereit') : 'In Hand nehmen'}</span></div>`;
   });
-  html += '<div class="hint">Max. 2 Waffen am Körper: 1 in der Hand, 1 auf dem Rücken (unauffällig, gilt nicht als gezogen). Weitere Waffen in den Kofferraum (E am Auto). <b>T</b> ziehen/verstecken, <b>Linksklick</b> schießen, <b>Rechtsklick</b> zielen.</div>';
+  if (homeLocker.length) {
+    html += '<div style="font-weight:700;margin:10px 0 6px;">🔒 Waffenschrank im Penthouse (' + homeLocker.length + ')</div>';
+    homeLocker.forEach(item => {
+      const lw = WEAPONS.find(x => x.id === item.id);
+      html += `<div class="item"><span>🔫 ${lw.name}</span><span class="price">Am Penthouse abholen (E)</span></div>`;
+    });
+  }
+  html += '<div class="hint">Max. 2 Waffen am Körper: 1 in der Hand, 1 auf dem Rücken (unauffällig, gilt nicht als gezogen). Weitere Waffen landen im <b>Waffenschrank im Penthouse</b> – dort mit (E) abholen oder in den Kofferraum (E am Auto) packen. <b>T</b> ziehen/verstecken, <b>Linksklick</b> schießen, <b>Rechtsklick</b> zielen.</div>';
   panel.innerHTML = html;
   document.getElementById('menuWrap').classList.remove('hidden');
   panel.querySelectorAll('.item').forEach(el => el.addEventListener('click', () => {
-    const id = el.dataset.w || 'fists';
+    if (!el.dataset.w) return;
+    const id = el.dataset.w;
     if (id === 'fists') {
       selectedWeapon = 0;
     } else {
@@ -2558,8 +2583,19 @@ function drawMap() {
   const g = c.getContext('2d');
   const S = 1.8, mx = x => 480 + x * S, my = z => 430 + z * S;
   g.fillStyle = '#155a86'; g.fillRect(0, 0, 960, 840);
-  g.fillStyle = '#1c6b9c'; g.fillRect(0, my(WATER_Z), 960, 840);
-  g.fillStyle = '#e8d8a0'; g.fillRect(mx(-260), my(CITY_MAXZ), 520 * S, (WATER_Z - CITY_MAXZ) * S);
+  g.fillStyle = '#e8d8a0';
+  g.beginPath();
+  const mhw = 260, mhd = 215, mrad = 120, mcz = ISLAND.cz;
+  g.moveTo(mx(-mhw + mrad), my(mcz - mhd));
+  g.lineTo(mx(mhw - mrad), my(mcz - mhd));
+  g.arc(mx(mhw - mrad), my(mcz - mhd + mrad), mrad * S, -Math.PI / 2, 0);
+  g.lineTo(mx(mhw), my(mcz + mhd - mrad));
+  g.arc(mx(mhw - mrad), my(mcz + mhd - mrad), mrad * S, 0, Math.PI / 2);
+  g.lineTo(mx(-mhw + mrad), my(mcz + mhd));
+  g.arc(mx(-mhw + mrad), my(mcz + mhd - mrad), mrad * S, Math.PI / 2, Math.PI);
+  g.lineTo(mx(-mhw), my(mcz - mhd + mrad));
+  g.arc(mx(-mhw + mrad), my(mcz - mhd + mrad), mrad * S, Math.PI, Math.PI * 1.5);
+  g.fill();
   g.fillStyle = '#3a3d44'; g.fillRect(mx(CITY_MINX), my(CITY_MINZ), (CITY_MAXX - CITY_MINX) * S, (CITY_MAXZ - CITY_MINZ) * S);
   g.fillStyle = '#54585f';
   for (let i = -3; i <= 3; i++) for (let j = -3; j <= 2; j++) {
@@ -2581,7 +2617,7 @@ function drawMap() {
     if (s.footage && !s.reported) { g.strokeStyle = '#ff2222'; g.lineWidth = 3; g.beginPath(); g.arc(mx(s.cx), my(s.cz), 14, 0, Math.PI * 2); g.stroke(); }
   }
   g.fillStyle = '#fff'; g.font = 'bold 20px Arial'; g.fillText('✈', mx(90), my(-185));
-  g.fillText('⛵', mx(-50), my(CITY_MAXZ + 30));
+  g.fillText('⛵', mx(-50), my(CITY_MAXZ + 46));
   g.fillStyle = '#ff5544'; g.font = 'bold 14px Arial'; g.fillText('+', mx(HOSP.x), my(HOSP.z));
   g.fillStyle = '#4d8dff'; g.fillText('P', mx(POLICE_ST.x), my(POLICE_ST.z));
   g.font = 'bold 16px Arial'; g.fillText('🏠', mx(PENT.i * 60), my(PENT.j * 60));

@@ -25,6 +25,7 @@ Einfach `index.html` in einem modernen Browser öffnen – alles (inkl. Three.js
 | **Maus** | Umsehen |
 
 ## Systeme
+- **🏝️ Insel-Stadt:** Palm City ist eine **Insel** – rundum echtes Wasser! Du kannst schwimmen (außerhalb der Insel, langsamer), mit dem **Boot** um die ganze Insel fahren und am Steg anlegen. Die Karte (M) zeigt die Insel-Form.
 - **Sterne (max. 5):** Jede beobachtete Straftat erhöht den Fahndungslevel. 5 Sterne gibt es erst nach ca. **15 Morden** – schnell erreichbar sind maximal 3.
 - **Rote Sterne (Spuren, die die Polizei kennt):**
   - 🔫 **Waffen-Stern** – du wurdest mit gezogener Waffe gesehen → mit **T** verstecken
@@ -44,10 +45,10 @@ Einfach `index.html` in einem modernen Browser öffnen – alles (inkl. Three.js
 - **🏙️ Gebäude-Vielfalt:** Runde Türme, Glas-Hochhäuser, Treppen-Türme, L-Formen, **Podest-Türme** (breiter Sockel + schmaler Turm), **Zwillingstürme mit Skybridge**, Gesimsbänder, Balkone mit Geländer, Wassertanks, Landeplätze (H) auf den höchsten Türmen. Manche Läden haben ein **wirklich begehbares 2. Stockwerk** (Außentreppe hochlaufen!): kleine **BANK über dem Frisör** (Tresor drinnen, **$6.000–12.000**, knacken mit E oder sprengen mit J), Büro über Miami Threads, Apartment über dem Sunset Grill. Die Polizei kann dir oben nicht folgen – aber sie kann schießen!
 - **🚦 Straßendetails:** Straßenlaternen, Ampeln an Kreuzungen, Zebrastreifen.
 - **🏖️ Strand & Marina:** Sonnenschirme, Handtücher am Strand, Yachten am Steg.
-- **Polizei (Eskalation):** Sie verfolgt dich zuerst – geschossen wird erst, wenn du selbst zielt oder schießt. Ansonsten wird **getasert** (du bist kurz gelähmt und wirst verhaftet). Busted bei Berührung mit 1 Stern. Wasted → Penthouse, Busted → Polizeiwache (je mit Geldverlust).
+- **Polizei (Eskalation):** Sie verfolgt dich zuerst – geschossen wird erst, wenn du selbst zielt, schießt oder einem Polizisten wehtust. **Ab 2 Sternen schießen sie, sobald du eine Waffe gezogen hast, und ab 3 Sternen sogar aus der Distanz, egal ob du bewaffnet bist.** Ansonsten wird **getasert** (du bist kurz gelähmt und wirst verhaftet). Busted bei Berührung mit 1 Stern. Wasted → Penthouse, Busted → Polizeiwache (je mit Geldverlust).
 - **🙈 Entkommen:** Versteck dich! Wenn dich **30 Sekunden lang kein Polizist sieht**, geben sie auf und alle Sterne verschwinden (Countdown wird im HUD angezeigt). Jedes neue Verbrechen setzt den Timer zurück.
 - **Einkaufen:** Vor Waffenladen/Kleiderladen/Werkstatt/Dealer zeigt das HUD einen **R-Hinweis** – du kannst das Menü auch direkt aus dem Auto mit **R** öffnen (Werkstatt-Verkauf sogar im Sitz).
-- **Waffen-Regeln:** Max. **2 Waffen am Körper** – eine in der Hand, eine unauffällig **auf dem Rücken** (gilt nicht als gezogen). Alles andere gehört in den **Kofferraum**.
+- **Waffen-Regeln:** Max. **2 Waffen am Körper** – eine in der Hand, eine unauffällig **auf dem Rücken** (gilt nicht als gezogen). Alles andere gehört in den **Kofferraum** oder in den **Waffenschrank im Penthouse**. Das **Tab-Inventar** zeigt alles: Waffen in Hand/Rücken **und** den Waffenschrank – Schrank-Waffen holst du am Penthouse mit **E** ab.
 - **🔫 Waffen im Waffenladen (R):** Baseballschläger $150 · PM-9-Munition $80 · Gewehr $800 · MP5 $1.100 · Schrotflinte $1.400 · Scharfschützengewehr $2.500 (Zielt mit Rechtsklick – Sniper zoomt stark!).
 - **Gepäckraum (E am Auto, max. 6 Plätze):** Waffen und Klamotten einlagern. **Outfit-Wechsel = Tarnung:** Die Polizei kennt nur das Outfit, das du beim Verbrechen getragen hast – wechsle die Klamotten und du bist anonym (roter Outfit-/Kamera-Stern weg).
 - **🏠 Penthouse:** Dein Zuhause und Spawn-Punkt (nach Wasted). Am Eingang: **Kleiderschrank** (alle gekauften Outfits) und **Waffenschrank** (unbegrenzter Lagerraum, den die Polizei nicht kennt).
