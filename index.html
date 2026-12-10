@@ -165,6 +165,7 @@ let selectedWeapon = 0, weaponDrawn = false, ammo = 24;
 let backWeapon = null;
 let aiming = false;
 let playerShotAt = -999;
+let firing = false;
 let stunned = 0;
 let knownOutfitIdx = -1;
 let heat = 0, murders = 0, heatTimer = 0;
@@ -179,20 +180,23 @@ let bustedTimer = 0, wastedTimer = 0;
 let sirenGain = null, sirenOsc = null, sirenLfo = null;
 let audioCtx = null;
 let copSpawnTimer = 0;
-let playerMoney = 250;
+let playerMoney = 500;
 let jewels = 0;
 let playerHealth = 100;
 const player = { pos: new THREE.Vector3(0, 0, 134), yaw: 0, mesh: null, parts: {} };
 const camTarget = new THREE.Vector3();
 
 const WEAPONS = [
-  { id: 'fists', name: 'Fäuste', dmg: 35, melee: true, range: 2.0, owned: true },
-  { id: 'bat', name: 'Baseballschläger', dmg: 80, melee: true, range: 2.6, owned: false },
-  { id: 'pistol', name: 'PM-9', dmg: 100, melee: false, range: 80, owned: true },
-  { id: 'rifle', name: 'Gewehr', dmg: 120, melee: false, range: 120, owned: false },
-  { id: 'smg', name: 'MP5', dmg: 60, melee: false, range: 90, owned: false },
-  { id: 'shotgun', name: 'Schrotflinte', dmg: 150, melee: false, range: 30, owned: false },
-  { id: 'sniper', name: 'Scharfschützengewehr', dmg: 250, melee: false, range: 160, owned: false },
+  { id: 'fists', name: 'Fäuste', dmg: 35, melee: true, range: 2.0, owned: true, rate: 0.45 },
+  { id: 'bat', name: 'Baseballschläger', dmg: 80, melee: true, range: 2.6, owned: false, rate: 0.6 },
+  { id: 'pistol', name: 'PM-9', dmg: 100, melee: false, range: 80, owned: true, rate: 0.3 },
+  { id: 'rifle', name: 'Gewehr', dmg: 120, melee: false, range: 120, owned: false, rate: 0.14 },
+  { id: 'smg', name: 'MP5', dmg: 60, melee: false, range: 90, owned: false, rate: 0.09 },
+  { id: 'shotgun', name: 'Schrotflinte', dmg: 150, melee: false, range: 30, owned: false, rate: 0.9 },
+  { id: 'sniper', name: 'Scharfschützengewehr', dmg: 250, melee: false, range: 160, owned: false, rate: 1.3 },
+  { id: 'knife', name: 'Messer', dmg: 65, melee: true, range: 2.0, owned: false, rate: 0.28 },
+  { id: 'deagle', name: 'Desert Eagle', dmg: 200, melee: false, range: 95, owned: false, rate: 0.55 },
+  { id: 'minigun', name: 'Minigun', dmg: 50, melee: false, range: 100, owned: false, rate: 0.06 },
 ];
 const OUTFITS = [
   { name: 'Straßen-Klamotten', shirt: 0x2e6db4, pants: 0x22262e, price: 0 },
@@ -403,14 +407,14 @@ function box(w, h, d, color, x, y, z, parent, mat) {
   (parent || scene).add(m); return m;
 }
 const STORE_STYLE = {
-  bank:     { label: 'BANK',      bg: '#123c66', fg: '#ffd23f', reg: [800, 1500] },
-  jewelry:  { label: 'JUWELIER',  bg: '#4d2a66', fg: '#ffe9a8', reg: [500, 900] },
-  gas:      { label: 'TANKSTELLE',bg: '#5c1f1f', fg: '#ffffff', reg: [500, 800] },
-  clothes:  { label: 'KLEIDERLADEN', bg: '#1f5c46', fg: '#ffffff', reg: [500, 800] },
-  barber:   { label: 'FRISÖR',    bg: '#5c4a1f', fg: '#ffffff', reg: [400, 700] },
+  bank:     { label: 'BANK',      bg: '#123c66', fg: '#ffd23f', reg: [1500, 2500] },
+  jewelry:  { label: 'JUWELIER',  bg: '#4d2a66', fg: '#ffe9a8', reg: [1000, 1800] },
+  gas:      { label: 'TANKSTELLE',bg: '#5c1f1f', fg: '#ffffff', reg: [1000, 1600] },
+  clothes:  { label: 'KLEIDERLADEN', bg: '#1f5c46', fg: '#ffffff', reg: [1000, 1600] },
+  barber:   { label: 'FRISÖR',    bg: '#5c4a1f', fg: '#ffffff', reg: [900, 1400] },
   gun:      { label: 'WAFFENLADEN', bg: '#333a44', fg: '#ff6b6b' },
   workshop: { label: 'WERKSTATT', bg: '#444a2a', fg: '#ffffff' },
-  restaurant: { label: 'RESTAURANT', bg: '#8a3d2d', fg: '#ffe0b0', reg: [500, 800] },
+  restaurant: { label: 'RESTAURANT', bg: '#8a3d2d', fg: '#ffe0b0', reg: [1100, 1800] },
   dealer:   { label: 'DEALER',    bg: '#1d5c33', fg: '#b6ffb0' },
 };
 const LOC = [
@@ -1289,30 +1293,32 @@ function damageCop(c, dmg) {
 function playerAttack() {
   const w = WEAPONS[selectedWeapon];
   if (punchCd > 0 || stunned > 0) return;
-  if (w.id === 'pistol') {
+  if (!w.melee) {
     if (!weaponDrawn) { notify('Drücke T um die Waffe zu ziehen!'); return; }
     if (ammo <= 0) { beep(600, 0.05, 'square', 0.05); return; }
     ammo--; sfxShot(); punching = 0.15; playerShotAt = clock.elapsedTime;
+    punchCd = w.rate || 0.3;
     const fwd = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
     let best = null, bestT = 1e9, bestIsCop = false;
     const origin = player.pos.clone().setY(1.4);
+    const hitR = w.id === 'shotgun' ? 1.9 : 1.1;
     for (const n of npcs) {
       if (n.dead) continue;
       const rel = n.group.position.clone().setY(1.2).sub(origin);
       const t = rel.dot(fwd);
-      if (t > 0 && t < w.range && rel.sub(fwd.clone().multiplyScalar(t)).length() < 1.1 && t < bestT) { best = n; bestT = t; bestIsCop = false; }
+      if (t > 0 && t < w.range && rel.sub(fwd.clone().multiplyScalar(t)).length() < hitR && t < bestT) { best = n; bestT = t; bestIsCop = false; }
     }
     for (const c of cops) {
       const rel = c.group.position.clone().setY(1.2).sub(origin);
       const t = rel.dot(fwd);
-      if (t > 0 && t < w.range && rel.sub(fwd.clone().multiplyScalar(t)).length() < 1.1 && t < bestT) { best = c; bestT = t; bestIsCop = true; }
+      if (t > 0 && t < w.range && rel.sub(fwd.clone().multiplyScalar(t)).length() < hitR && t < bestT) { best = c; bestT = t; bestIsCop = true; }
     }
     makeTracer(origin, origin.clone().add(fwd.clone().multiplyScalar(w.range)));
     if (best) { commitCrime(1, 'shooting'); if (bestIsCop) damageCop(best, w.dmg); else damageNPC(best, w.dmg, true); }
     else scare(30);
     return;
   }
-  punchCd = 0.45; punching = 0.35; sfxPunch();
+  punchCd = w.rate || 0.45; punching = 0.35; sfxPunch();
   const fwd = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
   let hit = false;
   for (const n of npcs) {
@@ -1427,11 +1433,12 @@ function updateWalk(dt) {
     p.rArm.rotation.x = -1.6;
   }
   const w = WEAPONS[selectedWeapon];
-  p.gun.visible = weaponDrawn && (w.id === 'pistol' || w.id === 'smg');
-  p.rifle.visible = weaponDrawn && ['rifle', 'shotgun', 'sniper'].includes(w.id);
-  p.bat.visible = weaponDrawn && w.id === 'bat';
+  p.gun.visible = weaponDrawn && (w.id === 'pistol' || w.id === 'smg' || w.id === 'deagle');
+  p.rifle.visible = weaponDrawn && ['rifle', 'shotgun', 'sniper', 'minigun'].includes(w.id);
+  p.bat.visible = weaponDrawn && (w.id === 'bat' || w.id === 'knife');
   p.backGun.visible = !!backWeapon;
   if (punchCd > 0) punchCd -= dt;
+  if (firing && weaponDrawn && !w.melee && !uiOpen() && stunned <= 0) playerAttack();
   if (playerHealth < 100 && getStars() === 0) playerHealth = Math.min(100, playerHealth + 2 * dt);
 }
 function updateCar(dt) {
@@ -1918,7 +1925,7 @@ function updateRegisterAim(dt) {
       s.aimT = 0;
       const cash = Math.floor(rr(s.reg[0], s.reg[1]));
       playerMoney += cash;
-      s.cooldown = 90;
+      s.cooldown = 45;
       sfxCash();
       notify(`Kasse überfallen: +$${cash}`);
       commitCrime(1, 'robbery');
@@ -2078,9 +2085,10 @@ function init() {
       if (weaponDrawn && !w.melee) aiming = true;
     } else if (e.button === 0) {
       if (w.melee || weaponDrawn) playerAttack();
+      firing = true;
     }
   });
-  window.addEventListener('mouseup', e => { if (e.button === 2) aiming = false; });
+  window.addEventListener('mouseup', e => { if (e.button === 2) aiming = false; if (e.button === 0) firing = false; });
   window.addEventListener('contextmenu', e => e.preventDefault());
   renderer.domElement.addEventListener('click', () => {
     if (running && !mapOpen && !phoneOpen && !menuOpen && !invOpen) lock();
@@ -2233,7 +2241,7 @@ function showInventory() {
     const inHand = handId === w.id;
     const onBack = backWeapon === w.id;
     if (!inHand && !onBack) return;
-    html += `<div class="item ${inHand ? 'sel' : ''}" data-w="${w.id}"><span>${w.id === 'bat' ? '🏏' : '🔫'} ${w.name}${!w.melee ? ` (${ammo} Schuss)` : ''}${onBack ? ' – auf dem Rücken' : ' – in Hand'}</span><span class="price">${inHand ? (weaponDrawn ? 'gezogen' : 'bereit') : 'In Hand nehmen'}</span></div>`;
+    html += `<div class="item ${inHand ? 'sel' : ''}" data-w="${w.id}"><span>${w.id === 'bat' ? '🏏' : w.id === 'knife' ? '🗡️' : '🔫'} ${w.name}${!w.melee ? ` (${ammo} Schuss)` : ''}${onBack ? ' – auf dem Rücken' : ' – in Hand'}</span><span class="price">${inHand ? (weaponDrawn ? 'gezogen' : 'bereit') : 'In Hand nehmen'}</span></div>`;
   });
   if (homeLocker.length) {
     html += '<div style="font-weight:700;margin:10px 0 6px;">🔒 Waffenschrank im Penthouse (' + homeLocker.length + ')</div>';
@@ -2435,13 +2443,17 @@ function openShopMenu(s) {
   let html = '';
   if (s.t === 'gun') {
     html = '<h2>🔫 Waffenladen</h2>';
+    const W = id => WEAPONS.find(x => x.id === id);
     const items = [
-      { ok: !WEAPONS[1].owned, label: 'Baseballschläger', price: 150, act: () => { WEAPONS[1].owned = true; notify('Baseballschläger gekauft'); } },
-      { ok: true, label: 'PM-9 Munition +30', price: 80, act: () => { ammo += 30; notify('Munition gekauft'); } },
-      { ok: !WEAPONS[3].owned, label: 'Gewehr (inkl. 40 Schuss)', price: 800, act: () => { WEAPONS[3].owned = true; ammo += 40; giveWeapon('rifle'); notify('Gewehr gekauft'); } },
-      { ok: !WEAPONS[4].owned, label: 'MP5 (inkl. 60 Schuss)', price: 1100, act: () => { WEAPONS[4].owned = true; ammo += 60; giveWeapon('smg'); notify('MP5 gekauft'); } },
-      { ok: !WEAPONS[5].owned, label: 'Schrotflinte (inkl. 20 Schuss)', price: 1400, act: () => { WEAPONS[5].owned = true; ammo += 20; giveWeapon('shotgun'); notify('Schrotflinte gekauft'); } },
-      { ok: !WEAPONS[6].owned, label: 'Scharfschützengewehr (inkl. 10 Schuss)', price: 2500, act: () => { WEAPONS[6].owned = true; ammo += 10; giveWeapon('sniper'); notify('Sniper gekauft'); } },
+      { ok: !W('bat').owned, label: 'Baseballschläger', price: 150, act: () => { W('bat').owned = true; notify('Baseballschläger gekauft'); } },
+      { ok: !W('knife').owned, label: 'Messer', price: 250, act: () => { W('knife').owned = true; giveWeapon('knife'); notify('Messer gekauft'); } },
+      { ok: true, label: 'PM-9 Munition +45', price: 50, act: () => { ammo += 45; notify('Munition gekauft'); } },
+      { ok: !W('rifle').owned, label: 'Gewehr (inkl. 40 Schuss)', price: 800, act: () => { W('rifle').owned = true; ammo += 40; giveWeapon('rifle'); notify('Gewehr gekauft'); } },
+      { ok: !W('smg').owned, label: 'MP5 (inkl. 60 Schuss)', price: 1100, act: () => { W('smg').owned = true; ammo += 60; giveWeapon('smg'); notify('MP5 gekauft'); } },
+      { ok: !W('shotgun').owned, label: 'Schrotflinte (inkl. 20 Schuss)', price: 1400, act: () => { W('shotgun').owned = true; ammo += 20; giveWeapon('shotgun'); notify('Schrotflinte gekauft'); } },
+      { ok: !W('deagle').owned, label: 'Desert Eagle (inkl. 24 Schuss)', price: 1800, act: () => { W('deagle').owned = true; ammo += 24; giveWeapon('deagle'); notify('Desert Eagle gekauft'); } },
+      { ok: !W('sniper').owned, label: 'Scharfschützengewehr (inkl. 10 Schuss)', price: 2500, act: () => { W('sniper').owned = true; ammo += 10; giveWeapon('sniper'); notify('Sniper gekauft'); } },
+      { ok: !W('minigun').owned, label: 'Minigun (inkl. 200 Schuss)', price: 7500, act: () => { W('minigun').owned = true; ammo += 200; giveWeapon('minigun'); notify('Minigun gekauft'); } },
     ];
     items.forEach((it, i) => {
       html += `<div class="item" data-i="${i}"><span>${it.label}</span><span class="price ${playerMoney < it.price ? 'no' : ''}">${it.ok ? '$' + it.price : '✓ gekauft'}</span></div>`;
@@ -2455,7 +2467,7 @@ function openShopMenu(s) {
     }));
   } else if (s.t === 'dealer') {
     html = '<h2>💵 Hehler – Schmuck verkaufen</h2>';
-    const total = jewels * Math.floor(rr(300, 900));
+    const total = jewels * Math.floor(rr(600, 1600));
     html += `<div class="item" data-j="1"><span>💎 Schmuck verkaufen (${jewels} Stück)</span><span class="price ${jewels === 0 ? 'no' : ''}">${jewels > 0 ? '$' + total : 'nichts da'}</span></div>`;
     panel.innerHTML = html + '<div class="hint">Schmuck bekommst du aus Vitrinen (F) und Tresoren im Juwelier.</div>';
     panel.querySelector('[data-j]').addEventListener('click', () => {
