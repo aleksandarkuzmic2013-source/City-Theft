@@ -79,7 +79,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Se
   Zeugen und Sicherheitskameras vergessen nichts!</div>
   <div id="charButtons"></div>
   <div id="introKeys">
-    <b>WASD</b> gehen &amp; fahren · <b>Maus/Pfeile</b> umsehen · <b>F</b> schlagen, interagieren, Key Cloner starten<br>
+    <b>WASD</b> gehen &amp; fahren · <b>Maus/Pfeile</b> umsehen · <b>F/E</b> schlagen, öffnen, Key Cloner, Kamera-Beweise, bedrohen<br>
     <b>Tab</b> Handy/Key Cloner · <b>C gedrückt halten</b> Radialinventar · <b>T</b> Waffe raus/verstecken · <b>M</b> Karte<br>
     <b>Linksklick</b> schießen/schlagen · <b>Rechtsklick</b> zielen · <b>Shift</b> Sprinten · <b>Leertaste</b> Springen · <b>?</b> Hilfe
   </div>
@@ -105,15 +105,21 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Se
   <canvas id="radialCanvas" width="400" height="400"></canvas>
   <p class="hint">Bewege den Mauszeiger über einen Kreis und lasse C los, um das Item zu nehmen.</p>
 </div></div>
+<div id="safeOv" class="overlay hidden"><div class="panel" style="text-align:center">
+  <h2>🔒 Tresor – Code eingeben</h2>
+  <div id="safeCode" style="font-size:32px;letter-spacing:12px;margin:20px"></div>
+  <p class="hint">Zahlen tippen · Backspace löschen · Enter bestätigen · Esc schließen</p>
+</div></div>
 <div id="helpOv" class="overlay hidden"><div class="panel">
   <h2>❓ Hilfe &amp; Steuerung</h2>
   <table>
     <tr><td>WASD</td><td>Gehen, Auto/Boot/Flugzeug fahren</td></tr>
     <tr><td>Maus / Pfeile</td><td>Umsehen (Klick auf das Spiel für Maussteuerung)</td></tr>
-    <tr><td>F</td><td>Schlagen/K.O., Auto mit Key Cloner öffnen, Boot/Flugzeug betreten, Läden betreten, Kamera zerstören, kaufen. An der Kasse: F gedrückt halten = ausrauben</td></tr>
+    <tr><td>F</td><td>Schlagen/K.O., Auto mit Key Cloner öffnen, Boot/Flugzeug betreten, Läden betreten, kaufen. An der Kasse: F gedrückt halten = ausrauben</td></tr>
+    <tr><td>E</td><td>Türen, Kasse und Tresor öffnen; Kamera-Beweise löschen (halten); mit gezogener Pistole NPCs bedrohen (halten). Tresor-Code auf Zettel im Hinterzimmer finden</td></tr>
     <tr><td>Tab</td><td>Handy mit Bank-App, Taxi-App und Key Cloner (H funktioniert auch)</td></tr>
     <tr><td>C halten</td><td>Radialinventar: Mauszeiger über einen Kreis bewegen und C loslassen, um das Item zu nehmen</td></tr>
-    <tr><td>T</td><td>Ausgewählte Waffe raus holen / verstecken (versteckt die Waffen-Spur)</td></tr>
+    <tr><td>T</td><td>Nur die Pistole raus holen / verstecken (versteckt die Waffen-Spur)</td></tr>
     <tr><td>Linksklick</td><td>Schießen mit der Blendwaffe oder Schlagen</td></tr>
     <tr><td>Rechtsklick</td><td>Mit der Blendwaffe zielen</td></tr>
     <tr><td>M</td><td>Karte mit allen Läden, Banken, Tankstellen, Polizei, Flughafen</td></tr>
@@ -173,9 +179,9 @@ function save(){try{localStorage.setItem('citytheft_neu_save',JSON.stringify({mo
 const cam={x:0,y:80,z:200,yaw:0,pitch:-0.4};
 let state='intro',introT=0,scene=null,street=null,currentStore=null,returnPos=null;
 let interaction=null,robProgress=0,punchT=0,shotT=0,weaponRaise=0,camAnim=null,mouseIdle=99;
-let showMap=false,showPhone=false,showInv=false,showHelp=false;
-let selectedCharacter=0,cloner=null,radialItems=[],radialSelection=0;
-function overlayOpen(){return showMap||showPhone||showInv||showHelp}
+let showMap=false,showPhone=false,showInv=false,showHelp=false,showSafe=false;
+let selectedCharacter=0,cloner=null,radialItems=[],radialSelection=0,safeTarget=null,safeInput='';
+function overlayOpen(){return showMap||showPhone||showInv||showHelp||showSafe}
 function toast(msg){const d=document.createElement('div');d.className='toast';d.textContent=msg;$('toasts').appendChild(d);setTimeout(()=>d.remove(),3200);while($('toasts').children.length>4)$('toasts').firstChild.remove()}
 function moneyStr(n){return '$'+Math.floor(n).toLocaleString('de-DE')}
 function groundHeightAt(x,z){
@@ -275,7 +281,7 @@ function makePed(x,z){
 }
 function makeCop(x,z,idle){return{x,z,yaw:0,state:idle?'idle':'chase',down:0,idleX:x,idleZ:z,skin:0xf0c8a0}}
 function buildInterior(store){
- const s={indoor:true,store,w:14,d:12,h:4,statics:[],grounds:[],solids:[],peds:[],cars:[],cops:[],camera:{x:5.5,y:3.1,z:-4.5,destroyed:false},clerk:null,services:[]};
+ const s={indoor:true,store,w:14,d:12,h:4,statics:[],grounds:[],solids:[],peds:[],cars:[],cops:[],cameras:[{x:5.5,y:3.1,z:-4.5,destroyed:false},{x:-5.5,y:3.1,z:-4.5,destroyed:false}],safe:{x:0,z:-5,code:'1234',opened:false},note:{x:4,z:-5,code:'1234',read:false},clerk:null,services:[]};
  s.grounds.push({kind:'quad',y:0.01,x1:-7,z1:-6,x2:7,z2:6,c:store.type==='bank'?0x6a7a8a:0x8a8478});
  s.statics.push({x:0,y:0,z:-6.25,w:14.5,h:4,d:0.5,c:0xb8b0a0});
  s.statics.push({x:-4.125,y:0,z:6.25,w:6.25,h:4,d:0.5,c:0xb8b0a0});
@@ -284,6 +290,12 @@ function buildInterior(store){
  s.statics.push({x:7.25,y:0,z:0,w:0.5,h:4,d:12.5,c:0xb8b0a0});
  s.solids.push({x:0,z:-6.25,hw:7.25,hd:0.25},{x:-7.25,z:0,hw:0.25,hd:6.25},{x:7.25,z:0,hw:0.25,hd:6.25},{x:-4.125,z:6.25,hw:3.125,hd:0.25},{x:4.125,z:6.25,hw:3.125,hd:0.25});
  s.ceiling=true;
+ s.statics.push({x:-2.125,y:0,z:-3.5,w:10.25,h:4,d:0.3,c:0xa8a090});
+ s.statics.push({x:6.125,y:0,z:-3.5,w:2.25,h:4,d:0.3,c:0xa8a090});
+ s.solids.push({x:-2.125,z:-3.5,hw:5.125,hd:0.15},{x:6.125,z:-3.5,hw:1.125,hd:0.15});
+ s.statics.push({x:0,y:0,z:-5,w:2,h:2,d:1.5,c:0x33363e});
+ s.solids.push({x:0,z:-5,hw:1,hd:0.75});
+ s.statics.push({x:4,y:0,z:-5,w:1,h:0.2,d:0.8,c:0xffffff});
  if(ROBABLE.includes(store.type)){
   s.statics.push({x:0,y:0,z:-2,w:6,h:1.1,d:1,c:0x6a4a2a});
   s.solids.push({x:0,z:-2,hw:3,hd:0.5});
@@ -303,12 +315,12 @@ function buildInterior(store){
   s.services.push({x:4,z:1.6,label:'F: Neuen Look ($50)',act:'haircut'});
  }
  if(store.type==='weapons'){
-  s.statics.push({x:4,y:0,z:-3.5,w:4,h:1.5,d:1,c:0x4a4a52});
+  s.statics.push({x:4,y:0,z:0,w:4,h:1.5,d:1,c:0x4a4a52});
   s.services.push({x:3,z:1.5,label:'F: Schlagstock kaufen ($400)',act:'buyStock'});
   s.services.push({x:5.5,z:1.5,label:'F: Blendwaffe kaufen ($1500)',act:'buyBlend'});
  }
  if(store.type==='workshop'){
-  s.statics.push({x:-4,y:0,z:-4,w:3,h:0.4,d:5,c:0x55555c});
+  s.statics.push({x:-4,y:0,z:1,w:3,h:0.4,d:5,c:0x55555c});
   s.services.push({x:-3,z:1.5,label:'F: Letztes Auto lackieren ($300)',act:'repaint'});
   s.services.push({x:3,z:1.5,label:'F: Letztes Auto verkaufen ($800)',act:'sellCar'});
  }
@@ -459,8 +471,8 @@ function render(){
    if(st.type==='bank'||st.type==='jewel')emitBox(st.x,11,st.z+12.4,3,1.5,0.3,0xffd76a,0);
   }
  }
- if(scene.camera&&!scene.camera.destroyed){
-  const cp=scene.camera;
+ if(scene.cameras)for(const cp of scene.cameras){
+  if(cp.destroyed)continue;
   emitBox(cp.x,cp.y,cp.z,0.4,0.4,0.4,0x33363e,0);
   const blink=Math.sin(introT*6)>0;
   if(blink)emitBox(cp.x,cp.y+0.25,cp.z,0.15,0.15,0.15,0xff2020,0);
@@ -522,7 +534,7 @@ function witnesses(x,z){
  const list=[];
  if(scene.indoor){
   if(scene.clerk&&scene.clerk.state!=='down')list.push(scene.clerk);
-  if(scene.camera&&!scene.camera.destroyed)list.push(scene.camera);
+  for(const c of scene.cameras||[])if(!c.destroyed)list.push(c);
   return list;
  }
  for(const p of scene.peds)if(p.state!=='down'&&Math.hypot(p.x-x,p.z-z)<25)list.push(p);
@@ -535,7 +547,7 @@ function crime(points,kind,x,z){
  if(!w.length){toast('Niemand hat dich gesehen...');return false}
  player.crimePoints+=points;player.wantedTimer=45;updateStars();
  if(kind==='robbery'){
-  if(scene.camera&&!scene.camera.destroyed)player.red.camera=true;
+  if((scene.cameras||[]).some(c=>!c.destroyed))player.red.camera=true;
   player.red.outfit=true;
  }
  if(kind==='cartheft')player.red.car=true;
@@ -734,19 +746,27 @@ function findInteraction(){
   if(dp<7)consider({type:'enterVehicle',v:scene.plane,label:'F: Flugzeug betreten'},dp);
   for(const st of scene.stores){
    const d=Math.hypot(st.doorX-player.x,st.doorZ-player.z);
-   if(d<3)consider({type:'enterStore',st,label:'F: '+st.name+' betreten'},d);
+   if(d<3)consider({type:'enterStore',st,label:'F/E: '+st.name+' betreten'},d);
   }
  }else{
   const dExit=Math.hypot(player.x-0,player.z-5);
-  if(dExit<2)consider({type:'exitStore',label:'F: Laden verlassen'},dExit-1);
+  if(dExit<2)consider({type:'exitStore',label:'F/E: Laden verlassen'},dExit-1);
   if(scene.clerk&&ROBABLE.includes(currentStore.type)){
    const d=Math.hypot(player.x-0,player.z+0.6);
-   if(d<2.2)consider({type:'rob',st:currentStore,label:currentStore.cooldown>0?'Kasse ist noch gesperrt ('+Math.ceil(currentStore.cooldown)+'s)':'F gedrückt halten: Kasse ausrauben'},d);
+   if(d<2.2)consider({type:'rob',st:currentStore,label:currentStore.cooldown>0?'Kasse ist noch gesperrt ('+Math.ceil(currentStore.cooldown)+'s)':'F/E gedrückt halten: Kasse ausrauben'},d);
   }
-  const cam=scene.camera;
-  if(cam&&!cam.destroyed){
+  for(const cam of scene.cameras||[]){
+   if(cam.destroyed)continue;
    const d=Math.hypot(cam.x-player.x,cam.z-player.z);
-   if(d<3.2)consider({type:'camera',label:'F: Kamera & Videos zerstören'},d);
+   if(d<3.2)consider({type:'camera',cam,label:'E gedrückt halten: Kamera & Videos löschen'},d);
+  }
+  if(scene.safe&&!scene.safe.opened){
+   const d=Math.hypot(scene.safe.x-player.x,scene.safe.z-player.z);
+   if(d<2.5)consider({type:'safe',safe:scene.safe,label:scene.note&&scene.note.read?'E: Tresor-Code eingeben':'E: Tresor – Code im Hinterzimmer suchen'},d);
+  }
+  if(scene.note&&!scene.note.read){
+   const d=Math.hypot(scene.note.x-player.x,scene.note.z-player.z);
+   if(d<2)consider({type:'note',note:scene.note,label:'E: Code-Zettel lesen'},d);
   }
   for(const sv of scene.services){
    const d=Math.hypot(sv.x-player.x,sv.z-player.z);
@@ -765,11 +785,45 @@ function doInteraction(){
   else enterVehicle(v);
  }else if(it.type==='enterStore')enterStore(it.st);
  else if(it.type==='exitStore')exitStore();
- else if(it.type==='camera'){
-  scene.camera.destroyed=true;
-  crime(1,'camera',player.x,player.z);
-  toast('Kamera und Videos zerstört');
- }else if(it.type==='service')buyService(it.sv.act);
+ else if(it.type==='camera')toast('Halte E, um Kamera & Videos zu löschen');
+ else if(it.type==='safe')openSafe(it.safe);
+ else if(it.type==='note')readNote(it.note);
+ else if(it.type==='service')buyService(it.sv.act);
+}
+function readNote(note){note.read=true;toast('Code gefunden: '+note.code)}
+function openSafe(safe){
+ if(!scene.note||!scene.note.read){toast('Du musst den Code im Hinterzimmer finden');return}
+ safeTarget=safe;safeInput='';showSafe=true;player.aiming=true;
+ $('safeOv').classList.remove('hidden');updateSafe();
+ if(document.exitPointerLock)document.exitPointerLock();
+}
+function updateSafe(){$('safeCode').textContent=safeInput.padEnd(4,'_').split('').join(' ')}
+function closeSafe(){showSafe=false;safeTarget=null;safeInput='';player.aiming=false;$('safeOv').classList.add('hidden');try{canvas.requestPointerLock()}catch(e){}}
+function submitSafe(){
+ if(!safeTarget)return;
+ if(safeInput===safeTarget.code){
+  const loot=currentStore&&currentStore.loot?Math.floor(rand(currentStore.loot[0],currentStore.loot[1])):1000;
+  safeTarget.opened=true;closeSafe();player.money+=loot;crime(2,'robbery',player.x,player.z);toast('Tresor geöffnet! Beute: '+moneyStr(loot));save();
+ }else{toast('Falscher Code');safeInput='';updateSafe()}
+}
+function doEInteraction(){
+ const it=interaction;
+ if(!it||it.type==='rob'||it.type==='camera')return;
+ doInteraction();
+}
+function updateThreat(dt){
+ player.threatCooldown=Math.max(0,(player.threatCooldown||0)-dt);
+ if(!keys.e||!player.weaponVisible||player.selected!=='blend'||player.vehicle)return;
+ const fx=Math.sin(player.yaw),fz=Math.cos(player.yaw);
+ for(const t of [...scene.peds,...scene.cops]){
+  if(t.state==='down'||t.down>0)continue;
+  const d=Math.hypot(t.x-player.x,t.z-player.z);
+  if(d<4&&((t.x-player.x)*fx+(t.z-player.z)*fz)/(d||1)>0.5){
+   if(t.state!=='flee'){t.state='flee';t.timer=5}
+   if(player.threatCooldown<=0){crime(1,'assault',t.x,t.z);player.threatCooldown=3;toast('NPC bedroht!')}
+   break;
+  }
+ }
 }
 function updatePlayer(dt){
  const p=player;
@@ -971,11 +1025,19 @@ function updateWanted(dt){
 }
 function updateRob(dt){
  const wrap=$('progressWrap'),bar=$('progressBar');
- if(interaction&&interaction.type==='rob'&&keys['f']&&interaction.st.cooldown<=0){
-  robProgress+=dt/interaction.st.time;
-  wrap.classList.remove('hidden');bar.style.width=Math.min(100,robProgress*100)+'%';
+ let active=false;
+ if(interaction&&interaction.type==='rob'&&(keys.f||keys.e)&&interaction.st.cooldown<=0){
+  active=true;robProgress+=dt/interaction.st.time;
   if(robProgress>=1)doRobbery(interaction.st);
- }else{
+ }else if(interaction&&interaction.type==='camera'&&keys.e){
+  active=true;robProgress+=dt/1.5;
+  if(robProgress>=1){
+   interaction.cam.destroyed=true;robProgress=0;
+   crime(1,'camera',player.x,player.z);toast('Kamera und Videos gelöscht');
+  }
+ }
+ if(active){wrap.classList.remove('hidden');bar.style.width=Math.min(100,robProgress*100)+'%'}
+ else{
   robProgress=Math.max(0,robProgress-dt*2);
   if(robProgress<=0)wrap.classList.add('hidden');
   else bar.style.width=(robProgress*100)+'%';
@@ -992,6 +1054,7 @@ function update(dt){
  if(!scene.indoor){updateTraffic(dt);updateCops(dt)}
  updateWanted(dt);
  findInteraction();
+ updateThreat(dt);
  updateRob(dt);
  punchT=Math.max(0,punchT-dt);
  shotT=Math.max(0,shotT-dt);
@@ -1154,9 +1217,9 @@ function selectRadial(e){
 function confirmInv(){
  if(!showInv)return;
  const it=radialItems[radialSelection];
- if(it){player.selected=it.key;player.weaponVisible=it.key!=='hand'}
+ if(it){player.selected=it.key;player.weaponVisible=it.key==='stock'}
  closeInv();
- toast('Ausgewählt: '+(it&&it.key!=='hand'?WEAPONS[it.key].name:'Fäuste'));
+ toast('Ausgewählt: '+(it&&it.key!=='hand'?WEAPONS[it.key].name:'Fäuste')+(it&&it.key==='blend'?' – T zum Ziehen':''));
  try{canvas.requestPointerLock()}catch(e){}
 }
 function closeInv(){showInv=false;$('invOv').classList.add('hidden');player.aiming=false}
@@ -1169,6 +1232,14 @@ window.addEventListener('keydown',e=>{
  if(state==='intro'){
   if(/^[1-3]$/.test(k)){selectedCharacter=parseInt(k)-1;renderCharButtons();return}
   if(k==='enter'||k===' '){e.preventDefault();startGame()}
+  return;
+ }
+ if(showSafe){
+  if(k==='escape'){closeSafe();return}
+  e.preventDefault();
+  if(/^[0-9]$/.test(k)){if(safeInput.length<4){safeInput+=k;updateSafe()}return}
+  if(k==='backspace'){safeInput=safeInput.slice(0,-1);updateSafe();return}
+  if(k==='enter'){submitSafe();return}
   return;
  }
  if(k==='tab'){e.preventDefault();showPhone?closePhone():(closeMap(),closeInv(),showHelp=false,$('helpOv').classList.add('hidden'),openPhone());return}
@@ -1189,6 +1260,7 @@ window.addEventListener('keydown',e=>{
  }
  if(overlayOpen())return;
  if(state!=='play')return;
+ if(k==='e'){e.preventDefault();keys['e']=true;if(!e.repeat)doEInteraction();return}
  if(k==='c'){e.preventDefault();openInv();return}
  if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();
  keys[k===' '?' ':k]=true;
@@ -1196,6 +1268,7 @@ window.addEventListener('keydown',e=>{
  if(k==='t'){
   if(player.vehicle){toast('Im Fahrzeug nicht möglich');return}
   if(player.selected==='hand'||!player.weapons[player.selected]){toast('Keine Waffe ausgewählt (C)');return}
+  if(player.selected!=='blend'){toast('Nur die Pistole kann mit T gezogen werden');return}
   player.weaponVisible=!player.weaponVisible;
   if(!player.weaponVisible&&player.red.weapon){player.red.weapon=false;toast('Waffe versteckt – Waffen-Spur gelöscht')}
  }
